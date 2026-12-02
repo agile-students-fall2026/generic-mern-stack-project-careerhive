@@ -151,8 +151,8 @@ function App() {
   return (
     <main className="app">
       <header className="app-header">
-        <a href="#/home" aria-label="CareerHive — Home">CareerHive</a>
         <button type="button" className="ui-button ui-button-secondary" onClick={() => setMenuOpen(true)}>Menu</button>
+        <a href="#/home" aria-label="CareerHive — Home">CareerHive</a>
       </header>
       {menuOpen && <Menu onClose={() => setMenuOpen(false)} onLogOut={logOut} logoutError={logoutError} />}
       <p className="demo-notice">Fictional listings. Application links open example pages.</p>
