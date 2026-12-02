@@ -1,0 +1,86 @@
+# CareerHive — Sprint 3 Database Setup
+
+## MongoDB Atlas
+
+CareerHive uses a shared MongoDB Atlas Free cluster and Mongoose for backend database access.
+
+The shared development database is `careerhive_dev`. Each developer must use a separate test database and database credentials.
+
+| Developer | Test database |
+|---|---|
+| Tony | `careerhive_test_tony` |
+| David | `careerhive_test_david` |
+| Myra | `careerhive_test_myra` |
+| Abubakar | `careerhive_test_abubakar` |
+
+Development users receive read/write access to the shared development database. Test users receive read/write access only to their assigned test database.
+
+## Local Setup
+
+1. Accept the MongoDB Atlas project invitation.
+2. Confirm that your development IP address is on the Atlas IP access list.
+3. Obtain your individual development and test database credentials privately.
+4. Run `npm install` inside `back-end`.
+5. Copy `.env.example` to `.env`.
+6. Fill in the following environment variables:
+
+- `MONGODB_URI`
+- `MONGODB_DB_NAME`
+- `MONGODB_TEST_URI`
+- `MONGODB_TEST_DB_NAME`
+
+Never commit `.env`, actual database connection strings, passwords, or tokens.
+
+## Starting the Backend
+
+Run `npm start` or `npm run dev`.
+
+Express waits for a successful MongoDB connection before accepting HTTP requests. Failed database connections prevent server startup. Database connections are closed during graceful shutdown.
+
+Feature owners should reuse the shared connection functions exported from `db.js` rather than creating independent connections.
+
+## Database Verification
+
+- `npm run db:check`: verifies connection, test database read/write, permission isolation, cleanup, and disconnection.
+- `npm run db:seed-check`: verifies repeatable seed behavior and preservation of existing records.
+- `npm test`: runs the existing backend regression tests.
+
+Atlas verification commands require locally configured database credentials.
+
+## Proposed Collection Ownership and Identifiers
+
+| Collection | Responsible feature | Stable identifiers |
+|---|---|---|
+| accounts |#172 — Tony | Account ID; unique normalized email |
+| profiles | Profile persistence | Profile ID; account ID |
+| jobs |#174 — Job migration | Existing job ID |
+| matchInputs | Job matching migration | Job ID |
+| applications |#175/#176 — David | Application ID; account ID and job ID |
+| discussions |#177 — Tony | Post ID; job ID; author account ID |
+| resumes | #10 — Resume upload | Resume ID; owner account ID |
+| savedMatchResults | Match result persistence | Result ID; account ID; job ID; profile revision |
+
+Application history should remain associated with its application. Private account, application, resume, and saved match records must be scoped to their authenticated owners.
+
+These collection names and identifiers are proposed integration conventions. Feature owners should coordinate their final Mongoose schemas and indexes while preserving the existing frontend API response shapes.
+
+## Seed Convention
+
+Reuse the existing JSON fixtures in `back-end/data` as the source of sample data.
+
+The shared `seedMissingRecords()` helper inserts missing records using stable identifiers and `$setOnInsert`. Existing records are not overwritten. Feature owners must define appropriate unique indexes for their seed identifiers.
+
+Coordinate sample job deadline changes with #164 and the job migration task #174. Do not create a second source of job fixtures.
+
+Tests must use isolated test credentials and databases. Never clear shared development collections or run destructive database resets against shared data.
+
+## Current Access Status
+
+- Tony: Atlas connection and isolated test database access verified.
+- David: Pending individual access configuration and verification.
+- Myra: Pending individual access configuration and verification.
+- Abubakar: Pending individual access configuration and verification.
+
+## Scope
+
+Issue #170 establishes the shared database infrastructure and conventions. Migration of individual feature records, JWT authorization, and feature-specific Mongoose models belong to their respective Sprint 3 tasks.
