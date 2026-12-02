@@ -12,6 +12,10 @@ export function formatSponsorship(value) {
     : value === false ? 'No visa sponsorship' : 'Sponsorship not listed'
 }
 
+export function formatMatchScore(score) {
+  return score == null ? 'Match not available' : `${score}% match`
+}
+
 export function getApplicationHref(value) {
   try {
     const url = new URL(value)

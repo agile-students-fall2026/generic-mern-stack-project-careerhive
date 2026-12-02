@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useAppState } from '../data/useAppState.js'
 import { getJobs } from '../jobs/api.js'
-import { formatJobDate } from '../jobs/formatters.js'
+import { formatJobDate, formatMatchScore } from '../jobs/formatters.js'
+import { useJobMatches } from '../jobs/useJobMatch.js'
 import ApplicationDetails from './ApplicationDetails.jsx'
 import './Home.css'
 import { getJobHref } from '../jobs/routes.js'
@@ -21,14 +22,16 @@ function todayUtc() {
 
 function Home() {
     const appState = useAppState()
-    const { profile, status, matchFor } = appState ?? {}
     const [jobs, setJobs] = useState([])
     const [jobsStatus, setJobsStatus] = useState('loading')
     const [selectedId, setSelectedId] = useState('')
-    const [matches, setMatches] = useState(null)
-    const current = matches?.jobs === jobs && matches.profile === profile && matches.matchFor === matchFor
-    const matchStatus = current ? matches.status : 'loading'
-    const recommendations = current ? matches.recommendations : []
+    const matches = useJobMatches(jobsStatus === 'ready' ? jobs : null, appState ?? {})
+    const matchStatus = !matches ? 'loading'
+        : [...matches.values()].some(resource => resource.status === 'incomplete-profile') ? 'incomplete' : 'ready'
+    const recommendations = matchStatus === 'ready' ? jobs.flatMap(job => {
+        const resource = matches.get(job.id)
+        return resource?.status === 'ready' && resource.data.jobId === job.id ? [{ job, resource }] : []
+    }).sort((a, b) => (b.resource.data.score ?? -1) - (a.resource.data.score ?? -1)).slice(0, 2) : []
 
     useEffect(() => {
         let active = true
@@ -42,26 +45,6 @@ function Home() {
         })
         return () => { active = false }
     }, [])
-
-    useEffect(() => {
-        if (jobsStatus !== 'ready' || status !== 'ready') return
-        const controller = new AbortController()
-        let active = true
-        Promise.all(jobs.map((job) => matchFor(job.id, { signal: controller.signal }).then(
-            (resource) => ({ job, resource }),
-            () => ({ job, resource: { status: 'error' } }),
-        ))).then((results) => {
-            if (!active) return
-            if (results.some((item) => item.resource.status === 'incomplete-profile')) {
-                setMatches({ jobs, profile, matchFor, status: 'incomplete', recommendations: [] })
-                return
-            }
-            const ready = results.filter((item) => item.resource.status === 'ready' && item.resource.data.jobId === item.job.id)
-            ready.sort((a, b) => (b.resource.data.score ?? -1) - (a.resource.data.score ?? -1))
-            setMatches({ jobs, profile, matchFor, status: 'ready', recommendations: ready.slice(0, 2) })
-        })
-        return () => { active = false; controller.abort() }
-    }, [jobs, jobsStatus, status, profile, matchFor])
 
     if (!appState || appState.status === 'error' || jobsStatus === 'error') {
         return <p role="alert">Could not load home.</p>
@@ -164,7 +147,7 @@ function Home() {
                                     </div>
                                 </div>
                                 <p className="home-job-match">
-                                    {item.resource.data.score == null ? 'Match not available' : item.resource.data.score + '% match'}
+                                    {formatMatchScore(item.resource.data.score)}
                                 </p>
                                 <p className="home-job-summary">{item.resource.data.summary}</p>
                             </a>

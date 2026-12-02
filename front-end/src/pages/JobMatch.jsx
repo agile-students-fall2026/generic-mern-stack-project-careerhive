@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { formatMatchScore } from '../jobs/formatters.js'
 import './JobMatch.css'
 
 export default function JobMatch({ job, resource, onRetry, onCompleteProfile }) {
@@ -18,7 +19,7 @@ function MatchSummary({ job, resource, onRetry, onCompleteProfile }) {
       <section ref={summaryRef} tabIndex={-1} className="job-match-section job-match-summary" aria-labelledby={titleId}>
         <div className="job-section-heading">
           <h2 id={titleId}>AI Match</h2>
-          {data && <span className="job-match">{scoreLabel(data.score)}</span>}
+          {data && <span className="job-match">{formatMatchScore(data.score)}</span>}
         </div>
         {data ? (
           <>
@@ -33,10 +34,6 @@ function MatchSummary({ job, resource, onRetry, onCompleteProfile }) {
       )}
     </>
   )
-}
-
-function scoreLabel(score) {
-  return score == null ? 'Match not available' : `${score}% match`
 }
 
 function MatchState({ resource, onRetry, onCompleteProfile }) {
@@ -88,7 +85,7 @@ function MatchAnalysis({ job, resource, data, onRetry, onCompleteProfile, trigge
           <p className="match-job-identity"><strong>{job.title}</strong><span>{job.company}</span></p>
           {data ? (
             <>
-              <p className="match-score">{scoreLabel(data.score)}</p>
+              <p className="match-score">{formatMatchScore(data.score)}</p>
               <p>{data.summary || 'A match summary is not available for this listing.'}</p>
               <section>
                 <h3>Why it could be a good fit</h3>

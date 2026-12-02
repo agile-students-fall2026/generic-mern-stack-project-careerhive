@@ -1,10 +1,10 @@
 import './BrowseJobs.css'
 import { useId, useState } from 'react'
-import { formatJobDate, formatSponsorship } from '../jobs/formatters.js'
+import { formatJobDate, formatMatchScore, formatSponsorship } from '../jobs/formatters.js'
 import { DEADLINES, DEFAULT_FILTERS, JOB_TYPES, filterJobs, getJobLocations, searchJobs, sortJobs } from '../jobs/browse.js'
 import JobFilters from './JobFilters.jsx'
 
-function JobCard({ job, getJobHref }) {
+function JobCard({ job, getJobHref, matchLabel }) {
   const deadline = formatJobDate(job.deadline)
   const sponsorship = formatSponsorship(job.sponsorsVisa)
 
@@ -24,9 +24,7 @@ function JobCard({ job, getJobHref }) {
           </div>
         </div>
         <div className="job-card-facts">
-          <span className="job-match">
-            {job.matchScore == null ? 'Match not available' : `${job.matchScore}% match`}
-          </span>
+          <span className="job-match">{matchLabel}</span>
           <span>{sponsorship}</span>
           {deadline
             ? <time dateTime={job.deadline}>Due {deadline}</time>
@@ -38,12 +36,13 @@ function JobCard({ job, getJobHref }) {
 }
 
 export default function BrowseJobs({
-  jobs = [], status = 'ready', onRetry, getJobHref, filters = DEFAULT_FILTERS, onFiltersChange, profile,
+  jobs = [], status = 'ready', onRetry, getJobHref, filters = DEFAULT_FILTERS, onFiltersChange, profile, matches,
   query = '', onQueryChange, sort = 'best-match', onSortChange,
 }) {
   const controlId = useId()
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const visibleJobs = sortJobs(searchJobs(filterJobs(jobs, filters), query), sort)
+  const scoreFor = job => matches?.get(job.id)?.data?.score
+  const visibleJobs = sortJobs(searchJobs(filterJobs(jobs, filters), query), sort, scoreFor)
   const chips = filters.jobTypes.map((value) => ({
     key: `type-${value}`, label: JOB_TYPES.find((type) => type.value === value)?.label ?? value,
     remove: () => onFiltersChange({ ...filters, jobTypes: filters.jobTypes.filter((type) => type !== value) }),
@@ -139,7 +138,8 @@ export default function BrowseJobs({
         <>
           {profile && <p>Recommended from your saved skills: {profile.skills.join(', ')}</p>}
           <ul className="job-list">
-            {visibleJobs.map((job) => <JobCard key={job.id} job={job} getJobHref={getJobHref} />)}
+            {visibleJobs.map((job) => <JobCard key={job.id} job={job} getJobHref={getJobHref}
+              matchLabel={matches === null ? 'Loading match…' : formatMatchScore(scoreFor(job))} />)}
           </ul>
         </>
       )}
