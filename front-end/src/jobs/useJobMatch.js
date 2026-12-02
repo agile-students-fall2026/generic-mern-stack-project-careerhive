@@ -26,3 +26,24 @@ export function useJobMatch(jobId, { profile, status, message, matchFor }) {
     : current ? settled.resource : { status: 'loading' }
   return { resource, retry: () => setAttempt((previous) => previous + 1) }
 }
+
+export function useJobMatches(jobs, { profile, status, matchFor }) {
+  const [settled, setSettled] = useState(null)
+
+  useEffect(() => {
+    if (!jobs || status !== 'ready') return
+    const controller = new AbortController()
+    let active = true
+    Promise.all(jobs.map(job => matchFor(job.id, { signal: controller.signal }).then(
+      resource => [job.id, resource],
+      () => [job.id, { status: 'error' }],
+    ))).then(entries => {
+      if (active) setSettled({ jobs, profile, matchFor, matches: new Map(entries) })
+    })
+    return () => { active = false; controller.abort() }
+  }, [jobs, profile, status, matchFor])
+
+  if (status === 'error') return undefined
+  const current = settled?.jobs === jobs && settled.profile === profile && settled.matchFor === matchFor
+  return current && status === 'ready' ? settled.matches : null
+}

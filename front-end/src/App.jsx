@@ -14,7 +14,7 @@ import SignUp from './pages/SignUp.jsx'
 import LogIn from './pages/LogIn.jsx'
 import PasswordRecovery from './pages/PasswordRecovery.jsx'
 import Menu from './components/Menu.jsx'
-import { useJobMatch } from './jobs/useJobMatch.js'
+import { useJobMatch, useJobMatches } from './jobs/useJobMatch.js'
 import ProfileSetup from './pages/ProfileSetup.jsx'
 import Home from './pages/Home.jsx'
 import Deadlines from './pages/Deadlines.jsx'
@@ -39,6 +39,7 @@ function App() {
   const resource = resources[route.kind]
   const current = resource?.key === requestKey ? resource : { status: 'loading', data: null }
   const browseLoaded = route.kind === 'browse' && current.status === 'ready'
+  const browseMatches = useJobMatches(browseLoaded ? current.data : null, appState)
 
   useEffect(() => {
     function updateRoute() {
@@ -173,7 +174,7 @@ function App() {
         <Discussion key={discussionMatch[1]} jobId={discussionMatch[1]} />
       ) : route.kind === 'browse' ? (
         <BrowseJobs jobs={current.data ?? []} status={current.status} onRetry={retry} getJobHref={getJobHref}
-          filters={browseFilters} onFiltersChange={setBrowseFilters} profile={appState.profile}
+          filters={browseFilters} onFiltersChange={setBrowseFilters} profile={appState.profile} matches={browseMatches}
           query={browseQuery} onQueryChange={setBrowseQuery} sort={browseSort} onSortChange={setBrowseSort} />
       ) : route.kind === 'details' ? (
         <JobDetails key={route.id} job={current.data} status={current.status} onRetry={retry}

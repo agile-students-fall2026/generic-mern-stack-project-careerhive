@@ -377,6 +377,45 @@ test('Home refreshes recommendations for the saved profile and ignores supersede
   assert.equal(recommendations().length, 0)
 })
 
+test('Home, Browse, and Job Details show the same saved-profile score and Browse sorts by it', async () => {
+  const updatedMatches = deferred()
+  matchHandler = request => {
+    const updated = request.profile.skills.includes('Git')
+    const score = request.jobId === jobs[0].id ? (updated ? 81 : 71)
+      : request.jobId === jobs[1].id ? 75 : null
+    return (updated ? updatedMatches.promise : Promise.resolve()).then(() =>
+      response(match(request.jobId, request.profile, { score })))
+  }
+  const jobLink = `[href="#${detailRoute(0)}"]`
+  const label = selector => document.querySelector(selector)?.textContent
+  const homeScore = `.home-recommendation${jobLink} .home-job-match`
+  const browseScore = `.job-card${jobLink} .job-match`
+  const detailScore = '.job-match-summary .job-match'
+  const firstJob = () => document.querySelector('.job-card')?.getAttribute('href')
+
+  await mount('/home')
+  await waitFor(() => label(homeScore) === '71% match')
+  await navigate('/jobs')
+  await waitFor(() => label(browseScore) && label(browseScore) !== 'Loading match…')
+  assert.equal(label(browseScore), '71% match')
+  assert.equal(firstJob(), `#${detailRoute(1)}`)
+  assert.equal(label(`.job-card[href="#${detailRoute(2)}"] .job-match`), 'Match not available')
+  await navigate(detailRoute(0))
+  await waitFor(() => label(detailScore) === '71% match')
+
+  await navigate('/jobs')
+  await waitFor(() => label(browseScore) === '71% match')
+  await act(async () => currentState.saveProfile({ ...currentState.profile, skills: [...profile.skills, 'Git'] }))
+  assert.equal(label(browseScore), 'Loading match…')
+  await act(async () => updatedMatches.resolve())
+  await waitFor(() => label(browseScore) === '81% match')
+  assert.equal(firstJob(), `#${detailRoute(0)}`)
+  await navigate('/home')
+  await waitFor(() => label(homeScore) === '81% match')
+  await navigate(detailRoute(0))
+  await waitFor(() => label(detailScore) === '81% match')
+})
+
 test('match starts loading and a network failure is retryable without leaving a loading state', async () => {
   const pending = deferred()
   matchHandler = () => pending.promise

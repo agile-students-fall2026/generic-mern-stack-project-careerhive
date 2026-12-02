@@ -54,11 +54,11 @@ export function searchJobs(jobs, query = '') {
     .some((text) => text?.toLowerCase().includes(phrase)))
 }
 
-export function sortJobs(jobs, sort = 'best-match') {
+export function sortJobs(jobs, sort = 'best-match', scoreFor = job => job.matchScore) {
   function value(job) {
     if (sort === 'deadline') return calendarDay(job.deadline)
     if (sort === 'newest') return calendarDay(job.postedAt)
-    return job.matchScore
+    return scoreFor(job)
   }
   return [...jobs].sort((a, b) => {
     const first = value(a)

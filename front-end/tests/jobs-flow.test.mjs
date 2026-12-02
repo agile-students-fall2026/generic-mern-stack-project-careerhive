@@ -348,14 +348,23 @@ test('the actual mixed fixture feed filters by type and opens different entry-le
 
 const searchRecords = jobs.slice(0, 4).map((job, index) => ({
   ...job, jobType: index === 1 ? 'entry-level' : 'internship',
-  matchScore: [0, 90, 90, null][index], sponsorsVisa: index !== 2,
+  sponsorsVisa: index !== 2,
   requirements: [index === 3 ? 'Vue experience' : 'React experience'],
   deadline: ['2026-11-09', '2026-11-06', '2026-11-04', null][index],
   postedAt: ['2026-10-03', '2026-10-01', '2026-10-02', null][index],
 }))
+const searchProfile = { id: 'test-profile', revision: 1, major: 'CS', graduationDate: 'May 2027',
+  workAuthorization: 'Authorized', skills: ['React'] }
+const searchMatches = new Map(searchRecords.map((job, index) => [job.id, { data: {
+  jobId: job.id, profileId: searchProfile.id, profileRevision: searchProfile.revision,
+  score: [0, 90, 90, null][index], summary: '', fitExplanation: [], missingSkills: [], keyQualifications: [],
+} }]))
 
 function serveSearchJobs(url) {
   const path = String(url)
+  if (path === '/api/profile') return Promise.resolve(response(searchProfile))
+  if (path === '/api/applications' || path === '/api/discussions') return Promise.resolve(response([]))
+  if (path.startsWith('/api/matches/')) return Promise.resolve(response(searchMatches.get(path.split('/').at(-1)).data))
   return Promise.resolve(response(path === '/api/jobs' ? searchRecords : searchRecords.find((job) => path === `/api/jobs/${job.id}`)))
 }
 
@@ -384,7 +393,7 @@ async function chooseSort(value) {
 test('typing and clearing search updates immediately and each sort reorders the same cached matches', async () => {
   globalThis.fetch = serveSearchJobs
   await mount()
-  await waitFor(() => document.querySelectorAll('.job-card').length === 4)
+  await waitFor(() => document.querySelector('.job-card .job-match')?.textContent === '90% match')
   assert.deepEqual(cardIds(), ['intern-1', 'intern-2', 'intern-0', 'intern-3'])
   globalThis.fetch = () => { throw new Error('Search and sort must not refetch') }
   await enterSearch(' rEaCt ')
@@ -473,6 +482,7 @@ test('search with read-only filters hides filter actions and removes an open she
   function renderBrowse() {
     root.render(createElement(BrowseJobs, {
       jobs: searchRecords,
+      matches: searchMatches,
       filters: { jobTypes: ['internship'], sponsorsOnly: false, deadlineDays: null },
       getJobHref: (id) => `#/jobs/${id}`,
       query,

@@ -31,15 +31,16 @@ const jobs = Array.from({ length: 6 }, (_, index) => ({
   location: 'New York, NY',
   term: 'Summer 2027',
   deadline: '2026-11-13',
-  matchScore: index * 10,
   sponsorsVisa: index === 0 ? null : index % 2 === 0,
 }))
+const matches = new Map(jobs.map((job, index) => [job.id, { data: { score: index * 10 } }]))
 
 test('every returned job is reachable through its own detail link', async () => {
   const requestedIds = []
   await assert.doesNotReject(async () => {
     const html = await render({
       jobs,
+      matches,
       getJobHref: (id) => {
         requestedIds.push(id)
         return `/job-details/${id}`
@@ -56,7 +57,7 @@ test('every returned job is reachable through its own detail link', async () => 
 })
 
 test('cards show zero match scores, dates, and distinct sponsorship states', async () => {
-  const html = await render({ jobs, getJobHref: (id) => `/jobs/${id}` })
+  const html = await render({ jobs, matches, getJobHref: (id) => `/jobs/${id}` })
   assert.match(html, /0% match/)
   assert.match(html, /Due Nov 13/)
   assert.match(html, /Sponsors visas/)
@@ -66,13 +67,13 @@ test('cards show zero match scores, dates, and distinct sponsorship states', asy
 
 test('missing match and deadline information stays unknown', async () => {
   const html = await render({
-    jobs: [{ ...jobs[0], matchScore: null, deadline: null }],
+    jobs: [{ ...jobs[0], matchScore: 99, deadline: null }],
     getJobHref: (id) => `/jobs/${id}`,
   })
   assert.match(html, /1 opportunity</)
   assert.match(html, /Match not available/)
   assert.match(html, /Deadline not listed/)
-  assert.doesNotMatch(html, /0% match|Invalid Date/)
+  assert.doesNotMatch(html, /\d+% match|Invalid Date/)
 })
 
 test('loading and error states hide stale jobs and expose status or alert text', async () => {
@@ -96,6 +97,7 @@ test('an empty feed displays a clear state with no fabricated cards', async () =
 test('search and sort controls are labelled and the combined query/filter view renders in selected order', async () => {
   const html = await render({
     jobs: jobs.map((job, index) => ({ ...job, jobType: index < 3 ? 'internship' : 'entry-level' })),
+    matches,
     filters: { jobTypes: ['internship'], sponsorsOnly: false, deadlineDays: null },
     query: 'company', sort: 'best-match', onQueryChange: () => {}, onSortChange: () => {},
     getJobHref: (id) => `/jobs/${id}`,
