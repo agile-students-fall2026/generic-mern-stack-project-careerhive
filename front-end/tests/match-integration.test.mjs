@@ -305,6 +305,31 @@ test('note failures retain drafts and removal requires a cancellable modal confi
     `Expected Tracker heading focus, got ${document.activeElement.tagName}; heading present: ${Boolean(document.querySelector('.tracker h1'))}`)
 })
 
+test('January sample deadlines agree across Home, Deadlines, Browse, and Job Details', async (context) => {
+  context.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-02T16:00:00Z') })
+  const dates = selector => [...document.querySelectorAll(selector)].map(element => element.textContent)
+  const expected = ['Jan 13, 2027', 'Jan 16, 2027']
+  await mount('/home')
+  await waitFor(() => document.querySelector('.home'))
+  assert.deepEqual(dates('.home-deadline > span:first-child'), expected)
+
+  await navigate('/deadlines')
+  await waitFor(() => button('This month'))
+  await click(button('This month'))
+  assert.deepEqual(dates('.deadline-row'), [])
+  await click(button('All'))
+  assert.deepEqual(dates('.deadline-row > span:first-child'), expected)
+
+  await navigate('/jobs')
+  const listing = () => document.querySelector(`.job-card[href="#${detailRoute(0)}"] time`)
+  await waitFor(listing)
+  assert.equal(listing().textContent, `Due ${expected[0]}`)
+  await navigate(detailRoute(0))
+  await waitFor(() => document.querySelector('dt'))
+  const deadline = [...document.querySelectorAll('dt')].find(label => label.textContent === 'Deadline')
+  assert.equal(deadline.nextElementSibling.textContent, expected[0])
+})
+
 test('deadline tabs exclude yesterday, retain today, and respect week/month boundaries', async (context) => {
   context.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-19T16:00:00Z') })
   const deadlines = ['2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-30', '2026-12-01', null, '2026-11-20']

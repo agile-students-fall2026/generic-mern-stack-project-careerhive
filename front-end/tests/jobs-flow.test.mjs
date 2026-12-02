@@ -307,7 +307,8 @@ test('cancel closes the sheet, restores page scroll, and preserves live selectio
   assert.equal(document.querySelector('dialog'), null)
 })
 
-test('the actual mixed fixture feed filters by type and opens different entry-level jobs without losing selections', async () => {
+test('the actual mixed fixture feed filters by type and opens different entry-level jobs without losing selections', async (context) => {
+  context.mock.timers.setTime(Date.parse('2027-01-02T12:00:00Z'))
   const { readFile } = await import('node:fs/promises')
   const records = JSON.parse(await readFile(new URL('../mocks/jobs.json', import.meta.url), 'utf8'))
   globalThis.fetch = (url) => {
