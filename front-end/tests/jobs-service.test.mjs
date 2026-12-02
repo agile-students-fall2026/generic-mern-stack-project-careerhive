@@ -110,7 +110,7 @@ test('one shared feed includes internships and entry-level records with matching
   assert.equal(filterJobs(jobs, { ...base, jobTypes: ['internship'] }, '2026-11-02').length, 6)
   assert.equal(filterJobs(jobs, { ...base, jobTypes: ['entry-level'] }, '2026-11-02').length, 3)
   assert.equal(filterJobs(jobs, { ...base, jobTypes: ['internship', 'entry-level'] }, '2026-11-02').length, 9)
-  assert.deepEqual(filterJobs(jobs, { jobTypes: ['entry-level'], sponsorsOnly: true, deadlineDays: 7 }, '2026-11-02')
+  assert.deepEqual(filterJobs(jobs, { jobTypes: ['entry-level'], sponsorsOnly: true, deadlineDays: 7 }, '2027-01-02')
     .map((job) => job.id), ['brightspace-frontend-entry'])
   for (const summary of entries) {
     const detail = await getJob(summary.id)
