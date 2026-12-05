@@ -5,11 +5,14 @@ import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
 import { createServer } from 'vite'
 import app from '../../back-end/app.js'
+import { mockJobCollection } from '../../back-end/test-support/job-catalog.js'
 
 const profile = JSON.parse(readFileSync(new URL('../mocks/profile.json', import.meta.url)))
 let server, backend, baseURL, cookie
 const backendRequests = []
+let database
 before(async () => {
+  database = mockJobCollection()
   backend = app.listen(0, '127.0.0.1')
   backend.on('request', request => backendRequests.push(request.method + ' ' + request.originalUrl))
   await once(backend, 'listening')
@@ -26,6 +29,7 @@ before(async () => {
 after(async () => {
   await server?.close()
   if (backend) await new Promise(resolve => backend.close(resolve))
+  database?.restore()
 })
 async function request(saved, job = 'brightspace-software-intern') {
   return fetch(`${baseURL}/api/matches/${job}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ profile: saved }) })

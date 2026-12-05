@@ -12,7 +12,7 @@ const signedOutProfile = { id: 'profile-guest', revision: 1, name: '', email: ''
   school: '', graduationDate: '', skills: [], lookingFor: [], locations: [], workAuthorization: '' }
 const applications = fixture('applications')
 const posts = fixture('discussions')
-const jobs = fixture('jobs')
+const jobs = JSON.parse(readFileSync(new URL('../../back-end/data/jobs.json', import.meta.url)))
 const originalFetch = globalThis.fetch
 let server, dom, root, App, AppState, useAppState, currentState
 let requests, matchHandler, profileHandler

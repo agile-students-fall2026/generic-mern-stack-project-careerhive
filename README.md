@@ -94,12 +94,14 @@ See the [frontend README](./front-end/README.md) for the demo routes, mock API, 
 ```bash
 cd back-end
 npm install
+# Set up .env using back-end/README.md before seeding or starting Express.
+npm run db:seed    # populate or refresh the sample MongoDB job catalog
 npm run dev        # API at http://localhost:3000 (restarts on save)
 npm test           # mocha + chai unit tests
 npm run coverage   # c8 coverage report
 ```
 
-Run the back end and `npm run dev` in `front-end/` at the same time. Vite forwards all `/api` requests to Express, including discussion reads and posts. Frontend API tests require dependencies installed in both folders and start their own servers on ephemeral ports.
+Follow the [Atlas setup](./back-end/README.md#local-setup) for `.env` values. Run the back end and `npm run dev` in `front-end/` at the same time. Vite forwards all `/api` requests to Express, including discussion reads and posts. Frontend API tests require dependencies installed in both folders and start their own servers on ephemeral ports.
 
 To serve built files from Express, run `npm run build` in `front-end/`, then `npm start` in `back-end/` and open http://localhost:3000. Express serves the built app and startup APIs. Discussion posts require sign-in and survive page reloads while Express remains running; database persistence belongs to Sprint 3. Whole-sprint acceptance remains tracked in #130.
 
