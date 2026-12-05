@@ -1,8 +1,9 @@
 #!/usr/bin/env node
+import { configureAuth } from './auth.js'
+import { mongoAccounts } from './account-store.js'
 import server from './app.js'
 
 import { connectDatabase, disconnectDatabase } from './db.js'
-import { restoreStoredProfiles } from './profileStore.js'
 
 
 const port = Number(process.env.PORT || 3000)
@@ -84,7 +85,13 @@ try {
   await connectDatabase()
 
   console.log('MongoDB connection established')
-  await restoreStoredProfiles()
+
+  startupStage = 'Account authentication'
+
+  await configureAuth(server, {
+    store: mongoAccounts,
+    secret: process.env.JWT_SECRET,
+  })
 
   startupStage = 'HTTP server'
 
@@ -105,7 +112,7 @@ try {
       resolve()
     }
 
-    listener = resetDemo
+    listener = resetDemo || process.env.NODE_ENV === 'test'
 
       ? server.listen(port, '127.0.0.1', onListen)
 

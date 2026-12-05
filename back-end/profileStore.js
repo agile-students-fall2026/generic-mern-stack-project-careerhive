@@ -1,6 +1,5 @@
 import mongoose from 'mongoose'
 import Profile from './models/Profile.js'
-import { replaceProfile } from './auth.js'
 
 function publicProfile(doc) {
     const plain = typeof doc.toObject === 'function' ? doc.toObject() : doc
@@ -31,8 +30,8 @@ export async function storeProfile(accountEmail, profile) {
     return publicProfile(saved)
 }
 
-export async function restoreStoredProfiles() {
-    if (mongoose.connection.readyState !== 1) return
-    const docs = await Profile.find().lean()
-    for (const doc of docs) replaceProfile(doc.accountEmail, publicProfile(doc))
+export async function loadStoredProfile(accountEmail) {
+    if (mongoose.connection.readyState !== 1 || !accountEmail) return null
+    const doc = await Profile.findOne({ accountEmail }).lean()
+    return doc ? publicProfile(doc) : null
 }

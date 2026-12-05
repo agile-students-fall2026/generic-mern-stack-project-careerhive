@@ -10,7 +10,9 @@
     "coverage": "c8 mocha",
     "db:seed": "node scripts/seed-jobs.js",
     "db:check": "node scripts/check-database.js",
-    "db:seed-check": "node scripts/check-seed.js"
+    "db:seed-check": "node scripts/check-seed.js",
+    
+    "db:auth-check": "node scripts/check-accounts.js"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +21,7 @@
   "dependencies": {
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.1"
   },
   "devDependencies": {

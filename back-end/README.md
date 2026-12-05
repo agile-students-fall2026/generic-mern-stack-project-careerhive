@@ -81,3 +81,30 @@ Tests must use isolated test credentials and databases. Never clear shared devel
 ## Scope
 
 Issue #170 establishes the shared database infrastructure and conventions. Migration of individual feature records, JWT authorization, and feature-specific Mongoose models belong to their respective Sprint 3 tasks.
+
+
+## Account Persistence and JWT Authentication (#172)
+
+Accounts are persisted in MongoDB with unique normalized email addresses, stable account identities, and salted password hashes.
+
+Authentication uses signed JWTs stored in HttpOnly cookies. Tokens expire after eight hours. Logout revokes the current session, and password changes revoke existing sessions for the affected account.
+
+### JWT Configuration
+
+Generate a strong local secret using `openssl rand -hex 32` and assign it to `JWT_SECRET` in `back-end/.env`.
+
+Never commit or share the signing secret. Keep the same secret across server restarts to preserve valid sessions.
+
+### Verification
+
+Run the following commands from the backend directory:
+
+- `npm test`
+- `npm run coverage`
+- `npm run db:auth-check`
+
+The authentication integration check uses an isolated test database, verifies account persistence across Express restarts, and removes only the temporary accounts created during the test.
+
+Frontend account switching clears previous application state and rejects stale account-specific responses.
+
+Full profile persistence and server-side Tracker ownership remain the responsibilities of their respective feature issues. Existing demo fixture accounts are available in the automated test environment but are not automatically inserted into the shared development database.

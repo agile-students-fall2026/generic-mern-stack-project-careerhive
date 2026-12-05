@@ -1,17 +1,17 @@
 import { use, expect } from 'chai'
 import { default as chaiHttp, request } from 'chai-http'
-import app from '../app.js'
+import mongoose from 'mongoose'
+import app from '../test-support/app.js'
 import Profile from '../models/Profile.js'
-import { replaceProfile } from '../auth.js'
 import { connectDatabase, disconnectDatabase } from '../db.js'
-import { restoreStoredProfiles } from '../profileStore.js'
 
 use(chaiHttp)
 
 const email = 'profile-store@example.test'
 const otherEmail = 'profile-store-b@example.test'
 
-describe('stored profiles', () => {
+describe('stored profiles', function () {
+    this.timeout(20000)
     let agent
 
     before(async () => {
@@ -27,9 +27,11 @@ describe('stored profiles', () => {
     })
 
     after(async () => {
-        await Profile.deleteMany({ accountEmail: { $in: [email, otherEmail] } })
-        await disconnectDatabase()
-        agent.close()
+        if (mongoose.connection.readyState === 1) {
+            await Profile.deleteMany({ accountEmail: { $in: [email, otherEmail] } })
+            await disconnectDatabase()
+        }
+        agent?.close()
     })
 
     it('rejects a bad profile, then saves and restores the accepted one', async () => {
@@ -52,9 +54,7 @@ describe('stored profiles', () => {
         expect(stored.revision).to.equal(2)
         expect(stored.id).to.equal(current.body.id)
 
-        replaceProfile(email, current.body)
-        expect((await agent.get('/api/profile')).body).to.deep.equal(current.body)
-        await restoreStoredProfiles()
+        app.locals.accountAuth.profiles.clear()
         expect((await agent.get('/api/profile')).body).to.deep.equal(saved.body)
     })
 
