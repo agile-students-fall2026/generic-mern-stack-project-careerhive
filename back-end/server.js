@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { mongoDiscussions } from './discussion-store.js'
 import { configureAuth } from './auth.js'
 import { mongoAccounts } from './account-store.js'
 import server from './app.js'
@@ -92,6 +93,10 @@ try {
     store: mongoAccounts,
     secret: process.env.JWT_SECRET,
   })
+
+  startupStage = 'Discussion database'
+
+  await mongoDiscussions.initialize()
 
   startupStage = 'HTTP server'
 

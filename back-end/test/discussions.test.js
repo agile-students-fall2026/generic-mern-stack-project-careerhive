@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { use, expect } from 'chai'
 import { default as chaiHttp, request } from 'chai-http'
 
-import app from '../app.js'
+import app from '../test-support/app.js'
 import { mockJobCollection } from '../test-support/job-catalog.js'
 
 
@@ -10,6 +10,9 @@ use(chaiHttp)
 
 const discussions = JSON.parse(
   readFileSync(new URL('../data/discussions.json', import.meta.url), 'utf8')
+).map(post => post.anonymous
+  ? { ...post, author: 'Anonymous' }
+  : post
 )
 
 describe('discussion routes', () => {
@@ -108,4 +111,172 @@ describe('discussion routes', () => {
       expect((await agent.get('/api/discussions')).body).to.deep.equal(before)
     } finally { agent.close() }
   })
+
+
+  it('filters discussions by topic and job together', async () => {
+    const jobId = discussions[0].jobId
+
+    const res = await request.execute(app)
+      .get('/api/discussions/' + jobId + '?topic=Interview')
+
+    expect(res).to.have.status(200)
+
+    expect(res.body).to.deep.equal(
+      discussions.filter(post =>
+        post.jobId === jobId &&
+        post.topic === 'Interview'
+      )
+    )
+
+    const invalid = await request.execute(app)
+      .get('/api/discussions?topic=Unknown')
+
+    expect(invalid).to.have.status(400)
+  })
+
+  it('never exposes private author identity in anonymous responses', async () => {
+    const agent = request.agent(app)
+
+    try {
+      const accounts = JSON.parse(
+        readFileSync(new URL('../data/accounts.json', import.meta.url))
+      )
+
+      await agent.post('/api/login').send(accounts[0])
+
+      const path = '/api/discussions/' + discussions[0].jobId
+
+      const result = await agent.post(path).send({
+        topic: 'Update',
+        body: 'Anonymous privacy check',
+        anonymous: true,
+        author: 'Forged name',
+        authorAccountId: 'forged-account',
+        requestId: 'privacy-check',
+      })
+
+      expect(result).to.have.status(201)
+      expect(result.body.author).to.equal('Anonymous')
+
+      const fields = [
+        'id',
+        'jobId',
+        'topic',
+        'body',
+        'anonymous',
+        'author',
+        'createdAt',
+      ]
+
+      expect(Object.keys(result.body))
+        .to.have.members(fields)
+
+      const all = await agent.get('/api/discussions')
+
+      const stored = all.body.find(
+        post => post.id === result.body.id
+      )
+
+      expect(stored).to.deep.equal(result.body)
+      expect(Object.keys(stored)).to.have.members(fields)
+
+    } finally {
+      agent.close()
+    }
+  })
+
+  it('retries the same discussion request without creating duplicates', async () => {
+    const agent = request.agent(app)
+
+    try {
+      const accounts = JSON.parse(
+        readFileSync(new URL('../data/accounts.json', import.meta.url))
+      )
+
+      await agent.post('/api/login').send(accounts[0])
+
+      const path = '/api/discussions/' + discussions[0].jobId
+
+      const input = {
+        topic: 'Assessment',
+        body: 'Retry verification',
+        anonymous: false,
+        requestId: 'retry-check',
+      }
+
+      const before = (await agent.get(path)).body.length
+
+      const first = await agent.post(path).send(input)
+      const second = await agent.post(path).send(input)
+
+      expect(first).to.have.status(201)
+      expect(second).to.have.status(201)
+      expect(second.body).to.deep.equal(first.body)
+
+      expect((await agent.get(path)).body.length)
+        .to.equal(before + 1)
+
+      const conflict = await agent.post(path).send({
+        ...input,
+        body: 'Different content',
+      })
+
+      expect(conflict).to.have.status(409)
+
+      expect((await agent.get(path)).body.length)
+        .to.equal(before + 1)
+
+    } finally {
+      agent.close()
+    }
+  })
+
+  it('returns an error when discussion storage is unavailable', async () => {
+    const agent = request.agent(app)
+    const original = app.locals.discussionStore
+
+    try {
+      const accounts = JSON.parse(
+        readFileSync(new URL('../data/accounts.json', import.meta.url))
+      )
+
+      await agent.post('/api/login').send(accounts[0])
+
+      const before = (await agent.get('/api/discussions')).body
+
+      app.locals.discussionStore = {
+        async list() {
+          throw new Error('Database unavailable')
+        },
+
+        async create() {
+          throw new Error('Database unavailable')
+        },
+      }
+
+      expect(await agent.get('/api/discussions'))
+        .to.have.status(503)
+
+      const failed = await agent.post(
+        '/api/discussions/' + discussions[0].jobId
+      ).send({
+        topic: 'Interview',
+        body: 'Failed write',
+        anonymous: false,
+      })
+
+      expect(failed).to.have.status(503)
+
+      app.locals.discussionStore = original
+
+      const after = (await agent.get('/api/discussions')).body
+
+      expect(after).to.deep.equal(before)
+
+    } finally {
+      app.locals.discussionStore = original
+      agent.close()
+    }
+  })
+
 })

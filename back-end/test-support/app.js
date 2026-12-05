@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import app from '../app.js'
 import { configureAuth } from '../auth.js'
+import { createMemoryDiscussionStore } from './discussions.js'
 
 const records = new Map()
 
@@ -101,5 +102,8 @@ await configureAuth(app, {
   secret: randomBytes(32).toString('hex'),
   seedDemo: true,
 })
+
+
+app.locals.discussionStore = createMemoryDiscussionStore()
 
 export default app

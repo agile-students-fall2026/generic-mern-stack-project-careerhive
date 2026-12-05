@@ -6,12 +6,14 @@ import { randomUUID } from 'node:crypto'
 import { auth, guestProfile } from './auth.js'
 import { storeProfile } from './profileStore.js'
 import Job, { jobListingProjection } from './models/Job.js'
+import { mongoDiscussions } from './discussion-store.js'
+import { DISCUSSION_TOPICS } from './models/Discussion.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
 const roles = JSON.parse(readFileSync(new URL('./data/roles.json', import.meta.url), 'utf8'))
 const applications = JSON.parse(readFileSync(new URL('./data/applications.json', import.meta.url), 'utf8'))
-const discussions = JSON.parse(readFileSync(new URL('./data/discussions.json', import.meta.url), 'utf8'))
+
 
 const applicationStages = new Set([
   'Saved',
@@ -93,42 +95,137 @@ app.use('/api/jobs', async (req, res) => {
 
 
 
+
 app.use('/api/discussions', express.json(), async (req, res) => {
   res.set('Cache-Control', 'no-store')
-  const collection = req.originalUrl.split('?')[0] === '/api/discussions'
+
+  const collection =
+    req.originalUrl.split('?')[0] === '/api/discussions'
+
+  const store =
+    req.app.locals.discussionStore ?? mongoDiscussions
+
   if (req.method !== 'GET' && (collection || req.method !== 'POST')) {
-    return res.set('Allow', collection ? 'GET' : 'GET, POST').status(405).json({ error: 'Method not allowed' })
+    return res
+      .set('Allow', collection ? 'GET' : 'GET, POST')
+      .status(405)
+      .json({ error: 'Method not allowed' })
   }
+
   let jobId
+
   try {
-    if (!collection) jobId = decodeURIComponent(req.path.slice(1))
+    if (!collection) {
+      jobId = decodeURIComponent(req.path.slice(1))
+    }
   } catch {
-    return res.status(400).json({ error: 'Invalid job identifier' })
+    return res.status(400).json({
+      error: 'Invalid job identifier',
+    })
   }
+
   if (req.method === 'GET') {
-    return res.json(discussions.filter(item => collection || item.jobId === jobId)
-      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)))
+    const topic = req.query.topic
+
+    if (topic !== undefined && !DISCUSSION_TOPICS.includes(topic)) {
+      return res.status(400).json({
+        error: 'Invalid discussion topic',
+      })
+    }
+
+    try {
+      const posts = await store.list({ jobId, topic })
+
+      return res.json(posts)
+    } catch {
+      return res.status(503).json({
+        error: 'Discussions are unavailable. Please try again.',
+      })
+    }
   }
-  if (!req.account) return res.status(401).json({ error: 'Please sign in to post.' })
+
+  if (!req.account || !req.authSession?.accountId) {
+    return res.status(401).json({
+      error: 'Please sign in to post.',
+    })
+  }
+
   try {
-    if (!(await Job.exists({ id: jobId }))) return res.status(404).json({ error: 'Job not found' })
+    if (!(await Job.exists({ id: jobId }))) {
+      return res.status(404).json({
+        error: 'Job not found',
+      })
+    }
   } catch {
     return catalogUnavailable(res)
   }
-  const { topic, body, anonymous = false } = req.body ?? {}
-  if (!['Interview', 'Assessment', 'Sponsorship', 'Update'].includes(topic)
-    || typeof body !== 'string' || !body.trim() || typeof anonymous !== 'boolean') {
-    return res.status(400).json({ error: 'Choose a topic and write a post.' })
+
+  const {
+    topic,
+    body,
+    anonymous = false,
+    requestId,
+  } = req.body ?? {}
+
+  if (
+    !DISCUSSION_TOPICS.includes(topic) ||
+    typeof body !== 'string' ||
+    !body.trim() ||
+    typeof anonymous !== 'boolean'
+  ) {
+    return res.status(400).json({
+      error: 'Choose a topic and write a post.',
+    })
   }
-  // shortcut: demo posts live until Express restarts; Sprint 3 adds MongoDB persistence.
-  const post = { id: 'post-' + randomUUID(), jobId, topic, body: body.trim(), anonymous,
-    author: anonymous ? 'Anonymous' : req.account.profile.name, createdAt: new Date().toISOString() }
-  discussions.unshift(post)
-  return res.status(201).json(post)
+
+  if (
+    requestId !== undefined &&
+    (
+      typeof requestId !== 'string' ||
+      !/^[A-Za-z0-9_-]{1,128}$/.test(requestId)
+    )
+  ) {
+    return res.status(400).json({
+      error: 'Invalid discussion request.',
+    })
+  }
+
+  try {
+    const post = await store.create({
+      jobId,
+      authorAccountId: req.authSession.accountId,
+      author: req.account.profile.name,
+      topic,
+      body: body.trim(),
+      anonymous,
+      requestId,
+    })
+
+    return res.status(201).json(post)
+  } catch (error) {
+    if (error.code === 'DISCUSSION_REQUEST_CONFLICT') {
+      return res.status(409).json({
+        error: 'This discussion request has already been used.',
+      })
+    }
+
+    return res.status(503).json({
+      error: 'Could not save discussion. Please try again.',
+    })
+  }
 }, (error, req, res, next) => {
-  if (error.type !== 'entity.parse.failed' && error.type !== 'entity.too.large') return next(error)
-  res.status(error.status).json({ error: 'Invalid discussion post.' })
+  if (
+    error.type !== 'entity.parse.failed' &&
+    error.type !== 'entity.too.large'
+  ) {
+    return next(error)
+  }
+
+  res.status(error.status).json({
+    error: 'Invalid discussion post.',
+  })
 })
+
 
 app.post('/api/applications', express.json(), async (req, res) => {
   res.set('Cache-Control', 'no-store')

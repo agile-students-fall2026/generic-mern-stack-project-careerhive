@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getJob } from '../jobs/api.js'
 import { useAppState } from '../data/useAppState.js'
 import './Discussion.css'
@@ -32,6 +32,8 @@ export default function Discussion({ jobId }) {
   const [anonymous, setAnonymous] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const posting = useRef(false)
+  const pendingRequest = useRef(null)
 
   useEffect(() => {
     getJob(jobId).then(setJob, () => setJob(null))
@@ -41,6 +43,7 @@ export default function Discussion({ jobId }) {
   const shown = topic === 'All' ? jobPosts : jobPosts.filter((post) => post.topic === topic)
 
   function closeForm() {
+    pendingRequest.current = null
     setShowForm(false)
     setNewTopic('Interview')
     setBody('')
@@ -48,24 +51,56 @@ export default function Discussion({ jobId }) {
     setError('')
   }
 
+  
   async function handlePost() {
-    if (submitting) return
+    if (posting.current) return
+
     if (!body.trim()) {
       setError('Please write something before posting.')
       return
     }
+
+    const input = {
+      topic: newTopic,
+      body: body.trim(),
+      anonymous,
+    }
+
+    const signature = JSON.stringify([
+      appState.profile?.id,
+      jobId,
+      input,
+    ])
+
+    if (pendingRequest.current?.signature !== signature) {
+      pendingRequest.current = {
+        signature,
+        requestId: globalThis.crypto.randomUUID(),
+      }
+    }
+
+    posting.current = true
     setSubmitting(true)
     setError('')
+
     try {
-      await appState.addPost(jobId, { topic: newTopic, body: body.trim(), anonymous })
+      await appState.addPost(jobId, {
+        ...input,
+        requestId: pendingRequest.current.requestId,
+      })
+
       setTopic('All')
       closeForm()
+
     } catch (problem) {
       setError(problem.message)
+
     } finally {
+      posting.current = false
       setSubmitting(false)
     }
   }
+
 
   return (
     <section className="discussion">
@@ -81,7 +116,14 @@ export default function Discussion({ jobId }) {
         ))}
       </div>
 
-      <button type="button" className="ui-button discussion-new" onClick={() => setShowForm(true)}>
+      <button 
+        type="button" 
+        className="ui-button discussion-new"
+        onClick={() => {
+          setNewTopic(topic === 'All' ? 'Interview' : topic)
+          setShowForm(true)
+        }}
+      >
         New Post
       </button>
 

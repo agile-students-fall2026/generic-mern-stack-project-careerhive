@@ -12,7 +12,10 @@
     "db:check": "node scripts/check-database.js",
     "db:seed-check": "node scripts/check-seed.js",
     
-    "db:auth-check": "node scripts/check-accounts.js"
+    
+    "db:auth-check": "node scripts/check-accounts.js",
+    "db:seed-discussions": "node scripts/seed-discussions.js",
+    "db:discussion-check": "node scripts/check-discussions.js"
   },
   "keywords": [],
   "author": "",

@@ -531,3 +531,98 @@ test('account switching clears applications and rejects stale writes', async () 
   }
 })
 
+
+test('discussion retries a lost response without duplicate posts', async () => {
+  await mount()
+  await waitFor(() => state.status === 'ready')
+
+  await signup('DiscussionRetry')
+  await waitFor(() =>
+    state.profile.email === 'discussionretry@example.test'
+  )
+
+  const jobId = 'brightspace-software-intern'
+  const path = '/api/discussions/' + jobId
+  const body = 'Discussion lost response verification'
+
+  const previousFetch = globalThis.fetch
+  const requestIds = []
+
+  globalThis.fetch = async (url, options = {}) => {
+    if (url === path && options.method === 'POST') {
+      const input = JSON.parse(options.body)
+
+      requestIds.push(input.requestId)
+
+      const result = await previousFetch(url, options)
+
+      if (requestIds.length === 1) {
+        assert.equal(result.status, 201)
+
+        throw new Error('Simulated lost response')
+      }
+
+      return result
+    }
+
+    return previousFetch(url, options)
+  }
+
+  try {
+    await navigate('/jobs/' + jobId + '/discussion')
+
+    await click('New Post')
+
+    await type(
+      document.getElementById('new-post-body'),
+      body
+    )
+
+    await click('Post')
+
+    await waitFor(() =>
+      document.body.textContent.includes(
+        'Simulated lost response'
+      )
+    )
+
+    assert.equal(
+      document.getElementById('new-post-body').value,
+      body
+    )
+
+    assert.equal(
+      state.posts.filter(post => post.body === body).length,
+      0
+    )
+
+    await click('Post')
+
+    await waitFor(() =>
+      state.posts.some(post => post.body === body)
+    )
+
+    assert.equal(requestIds.length, 2)
+    assert.equal(typeof requestIds[0], 'string')
+    assert.ok(requestIds[0].length > 0)
+    assert.equal(requestIds[0], requestIds[1])
+
+    assert.equal(
+      state.posts.filter(post => post.body === body).length,
+      1
+    )
+
+    const response = await previousFetch(path)
+    const posts = await response.json()
+
+    assert.equal(
+      posts.filter(post => post.body === body).length,
+      1
+    )
+
+  } finally {
+    globalThis.fetch = previousFetch
+  }
+})
+
+
