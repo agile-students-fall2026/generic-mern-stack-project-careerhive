@@ -1,28 +1,29 @@
 import { useEffect, useState } from 'react'
 import { useAppState } from '../data/useAppState.js'
 import { getJobs } from '../jobs/api.js'
-import { formatJobDate, formatMatchScore } from '../jobs/formatters.js'
+import { formatMatchScore } from '../jobs/formatters.js'
 import { useJobMatches } from '../jobs/useJobMatch.js'
 import ApplicationDetails from './ApplicationDetails.jsx'
 import './Home.css'
 import { getJobHref } from '../jobs/routes.js'
+import {
+    calendarCells,
+    dayLabel,
+    eligibleDeadlines,
+    monthStart,
+    monthTitle,
+    shiftMonth,
+    todayUtc,
+} from './homeCalendar.js'
 
 const stages = ['Saved', 'Preparing', 'Applied', 'Interview', 'Rejected', 'Offer']
-
-function utcDay(value) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '')
-    if (!match) return null
-    return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
-}
-
-function todayUtc() {
-    const now = new Date()
-    return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-}
 
 function Home() {
     const appState = useAppState()
     const [jobs, setJobs] = useState([])
+    const [today, setToday] = useState(() => todayUtc())
+    const [month, setMonth] = useState(() => monthStart(todayUtc()))
+    const [selectedDay, setSelectedDay] = useState(null)
     const [jobsStatus, setJobsStatus] = useState('loading')
     const [selectedId, setSelectedId] = useState('')
     const matches = useJobMatches(jobsStatus === 'ready' ? jobs : null, appState ?? {})
@@ -44,6 +45,14 @@ function Home() {
             setJobsStatus('error')
         })
         return () => { active = false }
+    }, [])
+
+    useEffect(() => {
+        const timer = setInterval(() => {
+            const next = todayUtc()
+            setToday((current) => current === next ? current : next)
+        }, 60000)
+        return () => clearInterval(timer)
     }, [])
 
     if (!appState || appState.status === 'error' || jobsStatus === 'error') {
@@ -71,16 +80,9 @@ function Home() {
         )
     }
 
-    const today = todayUtc()
-    const upcoming = []
-    appState.applications.forEach((application) => {
-        if (application.stage === 'Offer' || application.stage === 'Rejected') return
-        const job = jobs.find((item) => item.id === application.jobId)
-        const deadline = utcDay(job && job.deadline)
-        if (deadline === null || deadline < today) return
-        upcoming.push({ application, job, deadline })
-    })
-    upcoming.sort((a, b) => a.deadline - b.deadline)
+    const eligible = eligibleDeadlines(appState.applications, jobs, today)
+    const cells = calendarCells(month)
+    const chosen = selectedDay === null ? [] : eligible.filter((row) => row.deadline === selectedDay)
 
     const totals = stages
         .map((stage) => ({
@@ -96,19 +98,55 @@ function Home() {
             <h2>Upcoming deadlines</h2>
                 <a className="home-link" href="#/deadlines">See all</a>
             </div>
-            {upcoming.length === 0 ? <p>No upcoming deadlines.</p> : (
+            <div className="home-calendar">
+                <div className="home-calendar-nav">
+                    <div className="home-calendar-move">
+                        <button type="button" onClick={() => setMonth(shiftMonth(month, -1))}>Previous</button>
+                        <button type="button" onClick={() => setMonth(shiftMonth(month, 1))}>Next</button>
+                    </div>
+                    <h3>{monthTitle(month)}</h3>
+                    <button type="button" onClick={() => { setMonth(monthStart(today)); setSelectedDay(null) }}>This month</button>
+                </div>
+                <div className="home-calendar-weekdays">
+                    {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((name) => (
+                        <span key={name}>{name.slice(0, 3)}</span>
+                    ))}
+                </div>
+                <div className="home-calendar-grid">
+                    {cells.map((day, index) => {
+                        if (day === null) return <span key={'empty-' + index} />
+                        const count = eligible.filter((row) => row.deadline === day).length
+                        return (
+                            <button
+                                key={day}
+                                type="button"
+                                className={'home-calendar-day' + (day === today ? ' is-today' : '') + (count > 0 ? ' has-deadline' : '')}
+                                aria-current={day === today ? 'date' : undefined}
+                                aria-pressed={selectedDay === day}
+                                aria-label={dayLabel(day, count, today)}
+                                onClick={() => setSelectedDay(day)}
+                            >
+                                <span>{new Date(day).getUTCDate()}</span>
+                                {count > 0 ? <span className="home-calendar-count">{count}</span> : null}
+                            </button>
+                        )
+                    })}
+                </div>
+            </div>
+            {selectedDay === null ? <p>Select a date to see deadlines.</p> : null}
+            {selectedDay !== null && chosen.length === 0 ? <p>No deadlines on this date.</p> : null}
+            {chosen.length > 0 ? (
                 <ul className="home-deadlines">
-                    {upcoming.slice(0, 3).map((row) => (
+                    {chosen.map((row) => (
                         <li key={row.application.id}>
                             <button type="button" className="home-deadline" onClick={() => setSelectedId(row.application.id)}>
-                                <span>{formatJobDate(row.job.deadline)}</span>
                                 <span>{row.job.title}</span>
                                 <span>{row.application.stage}</span>
                             </button>
                         </li>
                     ))}
                 </ul>
-            )}
+            ) : null}
             <h2>My applications</h2>
             {totals.length === 0 ? <p>No applications yet.</p> : (
                 <ul className="home-totals">

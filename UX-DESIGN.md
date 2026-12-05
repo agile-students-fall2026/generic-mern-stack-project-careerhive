@@ -158,7 +158,7 @@ For the current demo (#150), Setup and Edit Profile share major, May/December gr
 
 The dashboard a user sees after logging in. It shows what needs their attention right now:
 
-- **Upcoming Deadlines**: the next few application deadlines from their tracker. Tapping one opens its **Application Details**. "See all" goes to **Deadlines**.
+- **Upcoming Deadlines**: a month calendar of tracker deadlines. Today is labeled, and each date on or after today shows how many applications are due. Choosing a date lists those applications and opens Application Details. Previous month, Next month, and This month move the calendar. "See all" goes to Deadlines.
 - **My Applications**: how many applications are in each stage. Tapping a box opens **My Tracker** filtered to that stage.
 - Stages with zero applications are hidden from the summary and tracker. They remain available when choosing an application's stage.
 - **Recommended for You**: jobs that match the user's profile, with their AI match percentage. Tapping a card opens **Job Details**.

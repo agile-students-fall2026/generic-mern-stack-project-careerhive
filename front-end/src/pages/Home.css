@@ -148,3 +148,80 @@
     color: inherit;
     text-decoration: none;
 }
+
+.home-calendar-nav,
+.home-calendar-move {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.home-calendar-nav {
+    flex-wrap: nowrap;
+    margin-bottom: 12px;
+}
+
+.home-calendar-move {
+    flex: 0 0 auto;
+}
+
+.home-calendar-nav h3 {
+    margin: 0;
+    flex: 1;
+    font-size: 1rem;
+    white-space: nowrap;
+}
+
+.home-calendar-nav button,
+.home-calendar-day {
+    border: 1px solid #d4d7db;
+    background: #ffffff;
+    color: inherit;
+    font: inherit;
+}
+
+.home-calendar-nav button {
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 0.875rem;
+}
+
+.home-calendar-weekdays,
+.home-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+}
+
+.home-calendar-weekdays {
+    margin-bottom: 4px;
+    color: #555b64;
+    font-size: 0.75rem;
+}
+
+.home-calendar-day {
+    display: grid;
+    align-content: space-between;
+    min-height: 36px;
+    padding: 4px;
+    text-align: left;
+}
+
+.home-calendar-day.has-deadline {
+    background: #f6edcc;
+    font-weight: 700;
+}
+
+.home-calendar-day.is-today {
+    border-color: #7b5900;
+    font-weight: 700;
+}
+
+.home-calendar-day[aria-pressed="true"] {
+    outline: 2px solid #202328;
+}
+
+.home-calendar-count {
+    font-size: 0.75rem;
+    font-weight: 700;
+}
