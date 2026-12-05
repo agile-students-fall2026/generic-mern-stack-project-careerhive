@@ -3,8 +3,10 @@ import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
 import { createServer } from 'vite'
-import app from '../../back-end/app.js'
+
+import app from '../../back-end/test-support/app.js'
 import { mockJobCollection } from '../../back-end/test-support/job-catalog.js'
+
 
 let server
 let backend

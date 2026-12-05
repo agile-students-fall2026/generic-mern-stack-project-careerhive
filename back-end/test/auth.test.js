@@ -1,6 +1,8 @@
 import { expect } from 'chai'
+
 import app from '../app.js'
 import { mockJobCollection } from '../test-support/job-catalog.js'
+
 
 describe('account profiles', () => {
   let server, origin, database
