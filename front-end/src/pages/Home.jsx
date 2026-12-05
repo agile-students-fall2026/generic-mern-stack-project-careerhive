@@ -17,24 +17,13 @@ import {
 } from './homeCalendar.js'
 
 const stages = ['Saved', 'Preparing', 'Applied', 'Interview', 'Rejected', 'Offer']
-const [today, setToday] = useState(() => todayUtc())
-const [month, setMonth] = useState(() => monthStart(todayUtc()))
-const [selectedDay, setSelectedDay] = useState(null)
-
-function utcDay(value) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '')
-    if (!match) return null
-    return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
-}
-
-function todayUtc() {
-    const now = new Date()
-    return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-}
 
 function Home() {
     const appState = useAppState()
     const [jobs, setJobs] = useState([])
+    const [today, setToday] = useState(() => todayUtc())
+    const [month, setMonth] = useState(() => monthStart(todayUtc()))
+    const [selectedDay, setSelectedDay] = useState(null)
     const [jobsStatus, setJobsStatus] = useState('loading')
     const [selectedId, setSelectedId] = useState('')
     const matches = useJobMatches(jobsStatus === 'ready' ? jobs : null, appState ?? {})
@@ -91,7 +80,6 @@ function Home() {
         )
     }
 
-    const today = todayUtc()
     const eligible = eligibleDeadlines(appState.applications, jobs, today)
     const cells = calendarCells(month)
     const chosen = selectedDay === null ? [] : eligible.filter((row) => row.deadline === selectedDay)
@@ -112,9 +100,11 @@ function Home() {
             </div>
             <div className="home-calendar">
                 <div className="home-calendar-nav">
-                    <button type="button" onClick={() => setMonth(shiftMonth(month, -1))}>Previous month</button>
+                    <div className="home-calendar-move">
+                        <button type="button" onClick={() => setMonth(shiftMonth(month, -1))}>Previous</button>
+                        <button type="button" onClick={() => setMonth(shiftMonth(month, 1))}>Next</button>
+                    </div>
                     <h3>{monthTitle(month)}</h3>
-                    <button type="button" onClick={() => setMonth(shiftMonth(month, 1))}>Next month</button>
                     <button type="button" onClick={() => { setMonth(monthStart(today)); setSelectedDay(null) }}>This month</button>
                 </div>
                 <div className="home-calendar-weekdays">
@@ -130,7 +120,7 @@ function Home() {
                             <button
                                 key={day}
                                 type="button"
-                                className={day === today ? 'home-calendar-day is-today' : 'home-calendar-day'}
+                                className={'home-calendar-day' + (day === today ? ' is-today' : '') + (count > 0 ? ' has-deadline' : '')}
                                 aria-current={day === today ? 'date' : undefined}
                                 aria-pressed={selectedDay === day}
                                 aria-label={dayLabel(day, count, today)}
