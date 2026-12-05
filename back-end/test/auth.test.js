@@ -1,14 +1,19 @@
 import { expect } from 'chai'
 import app from '../app.js'
+import { mockJobCollection } from '../test-support/job-catalog.js'
 
 describe('account profiles', () => {
-  let server, origin
+  let server, origin, database
   before(async () => {
+    database = mockJobCollection()
     server = app.listen(0, '127.0.0.1')
     await new Promise(resolve => server.once('listening', resolve))
     origin = 'http://127.0.0.1:' + server.address().port
   })
-  after(() => new Promise(resolve => server.close(resolve)))
+  after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    database.restore()
+  })
 
   async function send(path, body, cookie) {
     const res = await fetch(origin + '/api/' + path, {

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-const jobs = JSON.parse(readFileSync(new URL('./jobs.json', import.meta.url), 'utf8'))
+const jobs = JSON.parse(readFileSync(new URL('../../back-end/data/jobs.json', import.meta.url), 'utf8'))
 
 function jobsMiddleware(request, response, next) {
   const path = new URL(request.url, 'http://localhost').pathname
