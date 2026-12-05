@@ -12,7 +12,7 @@ const signedOutProfile = { id: 'profile-guest', revision: 1, name: '', email: ''
   school: '', graduationDate: '', skills: [], lookingFor: [], locations: [], workAuthorization: '' }
 const applications = fixture('applications')
 const posts = fixture('discussions')
-const jobs = fixture('jobs')
+const jobs = JSON.parse(readFileSync(new URL('../../back-end/data/jobs.json', import.meta.url)))
 const originalFetch = globalThis.fetch
 let server, dom, root, App, AppState, useAppState, currentState
 let requests, matchHandler, profileHandler
@@ -585,20 +585,25 @@ test('logout keeps server records and clears Browse controls without a reload', 
     })
 
     await Promise.all([profileSave, applicationSave, postSave])
+    
   })
+  const savedApplications = structuredClone(applicationStore)
+  
   await type(document.querySelector('input[type="search"]'), 'Brightspace')
   await click(button('Menu'))
   await click(Array.from(document.querySelectorAll('a,button')).find(item => item.textContent.trim() === 'Log Out'))
   await waitFor(() => window.location.hash === '#/welcome')
   assert.deepEqual(currentState.profile, signedOutProfile)
-  assert.deepEqual(currentState.applications, applicationStore)
+  assert.deepEqual(currentState.applications, [])
+  assert.deepEqual(applicationStore, savedApplications)
 
   assert.equal(
-    currentState.applications.find(
+    applicationStore.find(
       item => item.id === applications[0].id
     ).note,
     'Edited note'
   )
+
   assert.deepEqual(currentState.posts, postStore)
   await navigate('/jobs')
   await waitFor(() => Boolean(document.querySelector('input[type="search"]')))

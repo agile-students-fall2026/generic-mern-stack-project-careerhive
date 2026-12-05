@@ -5,15 +5,19 @@ import { fileURLToPath } from 'node:url'
 import { act, createElement, StrictMode, useEffect } from 'react'
 import { JSDOM } from 'jsdom'
 import { createServer } from 'vite'
+
 import app from '../../back-end/test-support/app.js'
+import { mockJobCollection } from '../../back-end/test-support/job-catalog.js'
+
 
 const originalFetch = globalThis.fetch
 let vite, backend, origin, App, AppState, useAppState, root, dom, state, cookie, calls
 let holdStartup, releaseStartup
 let holdSave, releaseSave, heldSaves, failLogout
 let holdAuth, releaseAuth, heldAuth, outgoingAuth
-let failProfile
+let failProfile, database
 before(async () => {
+  database = mockJobCollection()
   backend = app.listen(0, '127.0.0.1')
   await once(backend, 'listening')
   backend.on('request', req => calls.push(req.method + ' ' + req.originalUrl))
@@ -66,6 +70,7 @@ afterEach(async () => {
 after(async () => {
   await vite.close()
   await new Promise(resolve => backend.close(resolve))
+  database.restore()
 })
 function Capture() { const next = useAppState(); useEffect(() => { state = next }, [next]); return null }
 const tick = () => new Promise(resolve => setTimeout(resolve, 10))
@@ -419,3 +424,110 @@ test('overlapping auth requests stay ordered and a later failed login preserves 
   const saved = await (await fetch('/api/profile')).json()
   assert.equal(saved.id, state.profile.id)
 })
+
+
+test('account switching clears applications and rejects stale writes', async () => {
+  await mount()
+  await waitFor(() => state.status === 'ready')
+
+  await act(async () => {
+    await state.signUp({
+      name: 'Isolation A',
+      email: 'isolation-a@example.test',
+      password: 'demo-password',
+    })
+  })
+
+  const previousFetch = globalThis.fetch
+
+  let releaseLate
+  let lateStarted = false
+  let pending
+
+  const lateResponse = new Promise(resolve => {
+    releaseLate = resolve
+  })
+
+  globalThis.fetch = async (url, options = {}) => {
+    if (url === '/api/applications' && options.method === 'POST') {
+      const input = JSON.parse(options.body)
+
+      if (input.jobId === 'isolation-late-job') {
+        lateStarted = true
+        await lateResponse
+      }
+
+      return Response.json({
+        ...input,
+        id: 'application-' + input.jobId,
+        updatedAt: new Date().toISOString(),
+        history: [],
+      }, { status: 201 })
+    }
+
+    return previousFetch(url, options)
+  }
+
+  try {
+    await act(async () => {
+      await state.addApplication('isolation-first-job')
+    })
+
+    assert.equal(state.applications.length, 1)
+
+    await act(async () => {
+      await assert.rejects(
+        state.logIn('isolation-a@example.test', 'wrong'),
+        /Incorrect email or password/
+      )
+    })
+
+    assert.equal(state.applications.length, 1)
+
+    await act(async () => {
+      pending = state.addApplication('isolation-late-job')
+        .catch(error => error)
+    })
+
+    await waitFor(() => lateStarted)
+
+    await act(async () => {
+      await state.signUp({
+        name: 'Isolation B',
+        email: 'isolation-b@example.test',
+        password: 'demo-password',
+      })
+    })
+
+    assert.equal(state.profile.email, 'isolation-b@example.test')
+    assert.deepEqual(state.applications, [])
+
+    let result
+
+    await act(async () => {
+      releaseLate()
+      result = await pending
+    })
+
+    assert.match(result.message, /account changed/i)
+    assert.deepEqual(state.applications, [])
+
+    await act(async () => {
+      await state.addApplication('isolation-new-job')
+    })
+
+    assert.equal(state.applications.length, 1)
+
+    await act(async () => {
+      await state.resetAll()
+    })
+
+    assert.equal(state.profile.email, '')
+    assert.deepEqual(state.applications, [])
+
+  } finally {
+    releaseLate()
+    globalThis.fetch = previousFetch
+  }
+})
+

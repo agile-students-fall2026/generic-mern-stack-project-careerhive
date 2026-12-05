@@ -33,7 +33,7 @@ Never commit `.env`, actual database connection strings, passwords, or tokens.
 
 ## Starting the Backend
 
-Run `npm start` or `npm run dev`.
+Run `npm run db:seed` once to populate the sample job catalog, then run `npm start` or `npm run dev`. To try the same setup on your isolated database, run both commands with `NODE_ENV=test`.
 
 Express waits for a successful MongoDB connection before accepting HTTP requests. Failed database connections prevent server startup. Database connections are closed during graceful shutdown.
 
@@ -53,8 +53,7 @@ Atlas verification commands require locally configured database credentials.
 |---|---|---|
 | accounts |#172 — Tony | Account ID; unique normalized email |
 | profiles | Profile persistence | Profile ID; account ID |
-| jobs |#174 — Job migration | Existing job ID |
-| matchInputs | Job matching migration | Job ID |
+| jobs | #174 — Listings and embedded demo match inputs | Existing job ID |
 | applications |#175/#176 — David | Application ID; account ID and job ID |
 | discussions |#177 — Tony | Post ID; job ID; author account ID |
 | resumes | #10 — Resume upload | Resume ID; owner account ID |
@@ -66,11 +65,9 @@ These collection names and identifiers are proposed integration conventions. Fea
 
 ## Seed Convention
 
-Reuse the existing JSON fixtures in `back-end/data` as the source of sample data.
+`db:seed` reads `data/jobs.json` and `data/matches.json` and upserts the sample listing fields and demo match inputs by their unique job IDs. Rerun it after editing the seed data to refresh those fields. Other jobs and saved applications are preserved.
 
-The shared `seedMissingRecords()` helper inserts missing records using stable identifiers and `$setOnInsert`. Existing records are not overwritten. Feature owners must define appropriate unique indexes for their seed identifiers.
-
-Coordinate sample job deadline changes with #164 and the job migration task #174. Do not create a second source of job fixtures.
+The shared `seedMissingRecords()` helper is available for other datasets that only insert missing records.
 
 Tests must use isolated test credentials and databases. Never clear shared development collections or run destructive database resets against shared data.
 

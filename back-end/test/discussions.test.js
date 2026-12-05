@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { use, expect } from 'chai'
 import { default as chaiHttp, request } from 'chai-http'
-import app from '../test-support/app.js'
+
+import app from '../app.js'
+import { mockJobCollection } from '../test-support/job-catalog.js'
+
 
 use(chaiHttp)
 
@@ -10,6 +13,10 @@ const discussions = JSON.parse(
 )
 
 describe('discussion routes', () => {
+  let database
+  before(() => { database = mockJobCollection() })
+  after(() => database.restore())
+
   it('returns all discussions', async () => {
     const res = await request.execute(app).get('/api/discussions')
 

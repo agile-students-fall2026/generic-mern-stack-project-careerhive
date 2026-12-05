@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { use, expect } from 'chai'
 import { default as chaiHttp, request } from 'chai-http'
-import app from '../test-support/app.js'
+
+import app from '../app.js'
+import { mockJobCollection } from '../test-support/job-catalog.js'
+
 
 use(chaiHttp)
 const profile = JSON.parse(readFileSync(new URL('../data/profile.json', import.meta.url), 'utf8'))
@@ -9,6 +12,10 @@ const fixtures = JSON.parse(readFileSync(new URL('../data/matches.json', import.
 const path = '/api/matches/' + fixtures[0].jobId
 
 describe('match routes', () => {
+  let database
+  beforeEach(() => { database = mockJobCollection() })
+  afterEach(() => database.restore())
+
   let agent
   before(async () => {
     agent = request.agent(app)
@@ -51,6 +58,13 @@ describe('match routes', () => {
       expect(res).to.have.status(400)
       expect(res.body).to.deep.equal({ error: 'A complete saved demo profile is required' })
     }
+  })
+
+  it('returns an unavailable match when the stored job has no usable match inputs', async () => {
+    delete database.catalog[0].match.skillWeights
+    const res = await agent.post(path).send({ profile })
+    expect(res).to.have.status(404)
+    expect(res.body).to.deep.equal({ error: 'Match not found' })
   })
 
   it('preserves the legacy GET fixture for the selected job', async () => {

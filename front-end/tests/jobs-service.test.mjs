@@ -3,7 +3,10 @@ import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
 import { createServer } from 'vite'
+
 import app from '../../back-end/test-support/app.js'
+import { mockJobCollection } from '../../back-end/test-support/job-catalog.js'
+
 
 let server
 let backend
@@ -11,7 +14,9 @@ let origin
 const backendRequests = []
 const originalFetch = globalThis.fetch
 
+let database
 before(async () => {
+  database = mockJobCollection()
   backend = app.listen(0, '127.0.0.1')
   backend.on('request', request => backendRequests.push(request.originalUrl))
   await once(backend, 'listening')
@@ -29,6 +34,7 @@ after(async () => {
   globalThis.fetch = originalFetch
   await server?.close()
   if (backend) await new Promise(resolve => backend.close(resolve))
+  database?.restore()
 })
 
 test('Vite proxies listing and selected-job requests to Express', async () => {
