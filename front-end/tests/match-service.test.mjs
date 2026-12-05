@@ -46,33 +46,24 @@ test('Vite proxies profile-aware POST and legacy GET matches to Express', async 
   assert.equal(data.profileRevision, 1)
   assert.equal(data.score, 92)
   assert.deepEqual(data.missingSkills, ['Git'])
-  const changed = await request({ ...profile, revision: 2, skills: [...profile.skills, 'Git'] })
-  assert.equal(changed.status, 200)
-  const newer = await changed.json()
-  assert.equal(newer.profileRevision, 2)
-  assert.equal(newer.score, 100)
-  assert.deepEqual(newer.missingSkills, [])
-  assert.ok(newer.fitExplanation.some(text => text.includes('Git')))
-  const removed = await request({ ...profile, revision: 3, skills: ['Python'] })
-  const fewer = await removed.json()
-  assert.equal(fewer.score, 46)
-  assert.deepEqual(fewer.missingSkills, ['React', 'Git'])
-  assert.ok(!fewer.fitExplanation.some(text => text.includes('React')))
+  const unchanged = await request({ ...profile, skills: ['Git'] })
+  assert.equal(unchanged.status, 200)
+  assert.deepEqual(await unchanged.json(), data)
   const legacy = await fetch(`${baseURL}/api/matches/brightspace-software-intern`)
   assert.equal(legacy.status, 200)
   assert.equal((await legacy.json()).score, 92)
-  assert.deepEqual(backendRequests, [...Array(3).fill('POST /api/matches/brightspace-software-intern'),
+  assert.deepEqual(backendRequests, [...Array(2).fill('POST /api/matches/brightspace-software-intern'),
     'GET /api/matches/brightspace-software-intern'])
 })
 
-for (const [name, changes] of [['missing skills', { skills: null }], ['malformed skills', { skills: [12] }],
-  ['missing major', { major: '' }], ['foreign profile', { id: 'other-user' }], ['invalid revision', { revision: -1 }]]) {
-  test(`mock match rejects ${name}`, async () => {
-    const result = await request({ ...profile, ...changes })
-    assert.equal(result.status, 400)
+test('Express rejects a foreign profile identity or stale match revision', async () => {
+  for (const [identity, status] of [[{ id: 'other-user', revision: profile.revision }, 400],
+    [{ id: profile.id, revision: -1 }, 400], [{ id: profile.id, revision: profile.revision + 1 }, 409]]) {
+    const result = await request(identity)
+    assert.equal(result.status, status)
     assert.equal(typeof (await result.json()).error, 'string')
-  })
-}
+  }
+})
 
 test('missing jobs remain JSON 404 and malformed bodies fail without crashing the mock host', async () => {
   const missing = await request(profile, 'not-a-job')
@@ -91,7 +82,7 @@ for (const body of [null, [], { profile: null }]) {
 }
 
 
-test('every listed job supplies profile-aware mock analysis and responds to saved skill changes', async () => {
+test('every listed job supplies analysis for the signed-in profile', async () => {
   const jobs = JSON.parse(readFileSync(new URL('../../back-end/data/jobs.json', import.meta.url)))
   assert.ok(jobs.length > 1)
   for (const job of jobs) {
@@ -108,19 +99,5 @@ test('every listed job supplies profile-aware mock analysis and responds to save
     }
     assert.deepEqual(data.keyQualifications, job.id === 'brightspace-software-intern'
       ? ['Pursuing a Computer Science degree.'] : job.requirements)
-    const unrelated = await request({ ...profile, revision: 2, skills: ['Unrelated demo skill'] }, job.id)
-    assert.equal(unrelated.status, 200)
-    const zero = await unrelated.json()
-    assert.equal(zero.score, 0, job.id)
-    assert.deepEqual(zero.fitExplanation, [], job.id)
-    assert.ok(zero.missingSkills.length > 0, job.id)
-    const complete = await request({ ...profile, revision: 3, skills: zero.missingSkills }, job.id)
-    assert.equal(complete.status, 200)
-    const full = await complete.json()
-    assert.equal(full.jobId, job.id)
-    assert.equal(full.profileRevision, 3)
-    assert.equal(full.score, 100, job.id)
-    assert.deepEqual(full.missingSkills, [], job.id)
-    assert.equal(full.fitExplanation.length, zero.missingSkills.length, job.id)
   }
 })

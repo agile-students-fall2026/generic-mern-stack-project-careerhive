@@ -1,7 +1,7 @@
 import { expect } from 'chai'
 import mongoose from 'mongoose'
 
-import app from '../app.js'
+import app from '../test-support/app.js'
 import { mockJobCollection } from '../test-support/job-catalog.js'
 import { connectDatabase, disconnectDatabase } from '../db.js'
 import Profile from '../models/Profile.js'
@@ -148,6 +148,15 @@ describe('account profiles', function () {
     const result = await send('matches/brightspace-software-intern', { profile: edited.data }, login.cookie)
     expect(result.status).to.equal(200)
     expect(result.data).to.include({ profileId: edited.data.id, profileRevision: 2, score: 46 })
+    await Profile.updateOne({ accountEmail: edited.data.email }, { $set: { skills: ['React', 'Python', 'git', 'Git'] }, $inc: { revision: 1 } })
+    expect((await send('matches/brightspace-software-intern', { profile: edited.data }, login.cookie)).status).to.equal(409)
+    const latest = await send('matches/brightspace-software-intern', { profile: { id: edited.data.id, revision: 3 } }, login.cookie)
+    expect(latest.status).to.equal(200)
+    expect(latest.data).to.include({ profileId: edited.data.id, profileRevision: 3, score: 100 })
+    await Profile.updateOne({ accountEmail: edited.data.email }, { $set: { skills: ['Unrelated skill'] }, $inc: { revision: 1 } })
+    const zero = await send('matches/brightspace-software-intern', { profile: { id: edited.data.id, revision: 4 } }, login.cookie)
+    expect(zero.status).to.equal(200)
+    expect(zero.data).to.include({ profileId: edited.data.id, profileRevision: 4, score: 0 })
     expect((await send('matches/brightspace-software-intern', { profile: edited.data }, second.cookie)).status).to.equal(400)
     expect((await send('profile', { ...edited.data, id: second.data.profile.id }, login.cookie)).status).to.equal(400)
   })
