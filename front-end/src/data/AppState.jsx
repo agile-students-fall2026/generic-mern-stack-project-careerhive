@@ -26,6 +26,8 @@ function AppState(props) {
   const profileVersion = useRef(0)
   const profileSaving = useRef(false)
   const accountQueue = useRef(Promise.resolve())
+  const accountChanging = useRef(false)
+  const pendingAccountWrites = useRef(new Set())
 
   useEffect(() => {
     let active = true

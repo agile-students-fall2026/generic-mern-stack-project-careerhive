@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { act, createElement, StrictMode, useEffect } from 'react'
 import { JSDOM } from 'jsdom'
 import { createServer } from 'vite'
-import app from '../../back-end/app.js'
+import app from '../../back-end/test-support/app.js'
 
 const originalFetch = globalThis.fetch
 let vite, backend, origin, App, AppState, useAppState, root, dom, state, cookie, calls

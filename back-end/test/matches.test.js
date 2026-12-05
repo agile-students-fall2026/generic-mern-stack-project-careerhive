@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { use, expect } from 'chai'
 import { default as chaiHttp, request } from 'chai-http'
-import app from '../app.js'
+import app from '../test-support/app.js'
 
 use(chaiHttp)
 const profile = JSON.parse(readFileSync(new URL('../data/profile.json', import.meta.url), 'utf8'))

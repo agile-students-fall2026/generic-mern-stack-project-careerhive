@@ -1,5 +1,5 @@
 import { expect } from 'chai'
-import app from '../app.js'
+import app from '../test-support/app.js'
 
 describe('account profiles', () => {
   let server, origin
