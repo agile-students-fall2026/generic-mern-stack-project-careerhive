@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef } from 'react'
 import { DEADLINES, DEFAULT_FILTERS, JOB_TYPES } from '../jobs/browse.js'
+import { WORK_ARRANGEMENTS } from '../jobs/formatters.js'
 import './JobFilters.css'
 
 export default function JobFilters({ filters, onFiltersChange, locationOptions = [], resultCount, onClose }) {
   const dialogRef = useRef(null)
   const titleId = useId()
   const locations = filters.locations ?? []
+  const arrangements = filters.workArrangements ?? []
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -20,11 +22,10 @@ export default function JobFilters({ filters, onFiltersChange, locationOptions =
     }
   }, [])
 
-  function toggleType(value) {
-    const types = filters.jobTypes
-    onFiltersChange({
-      ...filters, jobTypes: types.includes(value) ? types.filter((type) => type !== value) : [...types, value],
-    })
+  function toggleChoice(field, value) {
+    const selected = filters[field] ?? []
+    const next = selected.includes(value) ? selected.filter((choice) => choice !== value) : [...selected, value]
+    onFiltersChange({ ...filters, [field]: next })
   }
 
   function toggleLocation(value) {
@@ -55,7 +56,19 @@ export default function JobFilters({ filters, onFiltersChange, locationOptions =
             <div className="filter-choices">
               {JOB_TYPES.map(({ value, label }) => (
                 <label className="filter-choice" key={value}>
-                  <input type="checkbox" checked={filters.jobTypes.includes(value)} onChange={() => toggleType(value)} />
+                  <input type="checkbox" checked={filters.jobTypes.includes(value)} onChange={() => toggleChoice('jobTypes', value)} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Work arrangement</legend>
+            <div className="filter-choices">
+              {WORK_ARRANGEMENTS.map(({ value, label }) => (
+                <label className="filter-choice" key={value}>
+                  <input type="checkbox" checked={arrangements.includes(value)}
+                    onChange={() => toggleChoice('workArrangements', value)} />
                   <span>{label}</span>
                 </label>
               ))}

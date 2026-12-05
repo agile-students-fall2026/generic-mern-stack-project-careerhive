@@ -5,6 +5,7 @@ const listingFields = {
   title: { type: String, required: true },
   company: { type: String, required: true },
   location: { type: String, required: true },
+  workArrangement: { type: String, enum: ['remote', 'hybrid', 'on-site', 'unknown'], default: 'unknown' },
   term: String,
   deadline: String,
   postedAt: String,

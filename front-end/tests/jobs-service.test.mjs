@@ -69,7 +69,7 @@ test('malformed or duplicate records fail before they reach the UI', async () =>
   const job = { id: 'one', title: 'Intern', company: 'Example', location: 'New York' }
   try {
     for (const data of [[{ ...job, pay: {} }], [{ ...job, matchScore: 101 }],
-      [{ ...job, sponsorsVisa: 'yes' }], [job, job]]) {
+      [{ ...job, sponsorsVisa: 'yes' }], [{ ...job, workArrangement: {} }], [job, job]]) {
       globalThis.fetch = async () => new Response(JSON.stringify(data), { status: 200 })
       await assert.rejects(getJobs, /Invalid job/)
     }

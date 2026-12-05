@@ -1,3 +1,5 @@
+import { formatWorkArrangement } from './formatters.js'
+
 async function request(path, { signal } = {}) {
   const response = await fetch(path, { signal, headers: { Accept: 'application/json' } })
   if (response.status === 404) return null
@@ -17,6 +19,9 @@ function validateJob(job) {
   }
   if (job.sponsorsVisa != null && typeof job.sponsorsVisa !== 'boolean') throw new Error('Invalid job response')
   if (job.jobType != null && (typeof job.jobType !== 'string' || !job.jobType.trim())) {
+    throw new Error('Invalid job response')
+  }
+  if (job.workArrangement != null && job.workArrangement !== 'unknown' && !formatWorkArrangement(job.workArrangement)) {
     throw new Error('Invalid job response')
   }
   for (const key of ['description', 'requirements']) {
