@@ -1,12 +1,17 @@
 import { expect } from 'chai'
+import mongoose from 'mongoose'
 
 import app from '../app.js'
 import { mockJobCollection } from '../test-support/job-catalog.js'
+import { connectDatabase, disconnectDatabase } from '../db.js'
+import Profile from '../models/Profile.js'
 
 
-describe('account profiles', () => {
+describe('account profiles', function () {
   let server, origin, database
+  this.timeout(20000)
   before(async () => {
+    if (mongoose.connection.readyState !== 1) await connectDatabase({ test: true })
     database = mockJobCollection()
     server = app.listen(0, '127.0.0.1')
     await new Promise(resolve => server.once('listening', resolve))
@@ -15,6 +20,10 @@ describe('account profiles', () => {
   after(async () => {
     await new Promise(resolve => server.close(resolve))
     database.restore()
+    if (mongoose.connection.readyState === 1) {
+      await Profile.deleteMany({ accountEmail: /@example\.test$/ })
+      await disconnectDatabase()
+    }
   })
 
   async function send(path, body, cookie) {
