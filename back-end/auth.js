@@ -14,6 +14,7 @@ import {
   verifySession,
   SESSION_LIFETIME_SECONDS,
 } from './tokens.js'
+import { loadStoredProfile } from './profileStore.js'
 
 const demo = JSON.parse(
   readFileSync(new URL('./data/profile.json', import.meta.url), 'utf8')
@@ -75,6 +76,7 @@ function blankProfile(name = '', email = '', id = 'profile-' + randomUUID()) {
 }
 
 export const guestProfile = blankProfile()
+
 export const auth = express.Router()
 
 export async function configureAuth(app, {
@@ -123,10 +125,11 @@ export async function configureAuth(app, {
   }
 }
 
-function accountView(state, record) {
+async function accountView(state, record) {
   const id = String(record._id)
 
   if (!state.profiles.has(id)) {
+    const stored = await loadStoredProfile(record.email)
     const isDemo =
       record.email === normalizeEmail(demo.email) &&
       record.profileId === demo.id
@@ -137,9 +140,9 @@ function accountView(state, record) {
       email: record.email,
       name: record.name,
       profileId: record.profileId,
-      profile: isDemo
+      profile: stored ?? (isDemo
         ? structuredClone(demo)
-        : blankProfile(record.name, record.email, record.profileId),
+        : blankProfile(record.name, record.email, record.profileId)),
     })
   }
 
@@ -169,7 +172,7 @@ auth.use(async (req, res, next) => {
 
     if (account) {
       req.authSession = claims
-      req.account = accountView(state, account)
+      req.account = await accountView(state, account)
     }
   }
 
@@ -213,7 +216,7 @@ async function startSession(req, res, account, status) {
     )
   }
 
-  const profile = accountView(state, account).profile
+  const profile = (await accountView(state, account)).profile
 
   return res.cookie(cookieName, token, {
     ...cookieOptions,
