@@ -4,6 +4,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { randomUUID } from 'node:crypto'
 import { auth, guestProfile } from './auth.js'
+import { storeProfile } from './profileStore.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -111,41 +112,18 @@ app.use('/api/discussions', express.json(), (req, res) => {
   res.status(error.status).json({ error: 'Invalid discussion post.' })
 })
 
-
-app.post('/api/applications', express.json(), (req, res) => {
-  res.set('Cache-Control', 'no-store')
-
-  const { jobId, stage = 'Saved', note = '' } = req.body ?? {}
-
-  if (
-    typeof jobId !== 'string' ||
-    !jobs.some(job => job.id === jobId) ||
-    !applicationStages.has(stage) ||
-    typeof note !== 'string'
-  ) {
-    return res.status(400).json({ error: 'Invalid application data' })
+app.post('/api/profile', async (req, res) => {
+  if (!req.account) return res.status(401).json({ error: 'Please sign in to save your profile.' })
+  const nextProfile = validProfile(req.body, req.account.profile)
+  if (!nextProfile) return res.status(400).json({ error: 'Profile is not valid' })
+  try {
+    const saved = await storeProfile(req.account.profile.email, nextProfile)
+    req.account.profile = saved
+    res.json(saved)
+  } catch {
+    res.status(500).json({ error: 'Profile could not be saved' })
   }
-
-  if (applications.some(application => application.jobId === jobId)) {
-    return res.status(409).json({ error: 'Application already exists' })
-  }
-
-  const at = new Date().toISOString()
-
-  const application = {
-    id: 'application-' + randomUUID(),
-    jobId,
-    stage,
-    note,
-    updatedAt: at,
-    history: [{ stage, at }],
-  }
-
-  applications.push(application)
-
-  return res.status(201).json(application)
 })
-
 
 app.post('/api/applications/:id', express.json(), handleApplicationUpdate)
 app.patch('/api/applications/:id', express.json(), handleApplicationUpdate)

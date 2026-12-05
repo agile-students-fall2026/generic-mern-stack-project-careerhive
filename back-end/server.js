@@ -2,6 +2,7 @@
 import server from './app.js'
 
 import { connectDatabase, disconnectDatabase } from './db.js'
+import { restoreStoredProfiles } from './profileStore.js'
 
 
 const port = Number(process.env.PORT || 3000)
@@ -83,6 +84,7 @@ try {
   await connectDatabase()
 
   console.log('MongoDB connection established')
+  await restoreStoredProfiles()
 
   startupStage = 'HTTP server'
 

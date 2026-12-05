@@ -35,6 +35,13 @@ function blankProfile(name = '', email = '') {
 }
 
 export const guestProfile = blankProfile()
+export function replaceProfile(email, profile) {
+  const account = accounts.get(email)
+  if (!account) return null
+  account.profile = profile
+  return account.profile
+}
+
 export const auth = express.Router()
 const sessionId = req => /(?:^|;\s*)careerhive-session=([^;]*)/.exec(req.headers.cookie ?? '')?.[1]
 
