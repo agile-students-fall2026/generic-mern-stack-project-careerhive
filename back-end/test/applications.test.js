@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { use, expect } from 'chai'
 import { default as chaiHttp, request } from 'chai-http'
 import app from '../app.js'
+import { mockJobCollection } from '../test-support/job-catalog.js'
 
 use(chaiHttp)
 const applications = JSON.parse(readFileSync(new URL('../data/applications.json', import.meta.url), 'utf8'))
@@ -75,6 +76,10 @@ it('rejects malformed application identifiers', async () => {
 })
 
 describe('application write routes', () => {
+  let database
+  before(() => { database = mockJobCollection() })
+  after(() => database.restore())
+
   it('creates, updates and removes an application', async () => {
     const jobs = JSON.parse(
       readFileSync(new URL('../data/jobs.json', import.meta.url), 'utf8')

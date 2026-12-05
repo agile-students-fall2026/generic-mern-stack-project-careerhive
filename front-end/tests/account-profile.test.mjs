@@ -6,14 +6,16 @@ import { act, createElement, StrictMode, useEffect } from 'react'
 import { JSDOM } from 'jsdom'
 import { createServer } from 'vite'
 import app from '../../back-end/app.js'
+import { mockJobCollection } from '../../back-end/test-support/job-catalog.js'
 
 const originalFetch = globalThis.fetch
 let vite, backend, origin, App, AppState, useAppState, root, dom, state, cookie, calls
 let holdStartup, releaseStartup
 let holdSave, releaseSave, heldSaves, failLogout
 let holdAuth, releaseAuth, heldAuth, outgoingAuth
-let failProfile
+let failProfile, database
 before(async () => {
+  database = mockJobCollection()
   backend = app.listen(0, '127.0.0.1')
   await once(backend, 'listening')
   backend.on('request', req => calls.push(req.method + ' ' + req.originalUrl))
@@ -66,6 +68,7 @@ afterEach(async () => {
 after(async () => {
   await vite.close()
   await new Promise(resolve => backend.close(resolve))
+  database.restore()
 })
 function Capture() { const next = useAppState(); useEffect(() => { state = next }, [next]); return null }
 const tick = () => new Promise(resolve => setTimeout(resolve, 10))

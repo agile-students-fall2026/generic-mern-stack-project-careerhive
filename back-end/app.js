@@ -5,11 +5,10 @@ import { fileURLToPath } from 'url'
 import { randomUUID } from 'node:crypto'
 import { auth, guestProfile } from './auth.js'
 import { storeProfile } from './profileStore.js'
+import Job, { jobListingProjection } from './models/Job.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
-const jobs = JSON.parse(readFileSync(new URL('./data/jobs.json', import.meta.url), 'utf8'))
-const matches = JSON.parse(readFileSync(new URL('./data/matches.json', import.meta.url), 'utf8'))
 const roles = JSON.parse(readFileSync(new URL('./data/roles.json', import.meta.url), 'utf8'))
 const applications = JSON.parse(readFileSync(new URL('./data/applications.json', import.meta.url), 'utf8'))
 const discussions = JSON.parse(readFileSync(new URL('./data/discussions.json', import.meta.url), 'utf8'))
@@ -61,25 +60,40 @@ app.get('/api/health', (req, res) => {
   res.json({ ok: true })
 })
 
-app.use('/api/jobs', (req, res) => {
+function catalogUnavailable(res) {
+  return res.status(503).json({ error: 'Job catalog unavailable' })
+}
+
+app.use('/api/jobs', async (req, res) => {
   res.set('Cache-Control', 'no-store')
   if (req.method !== 'GET') {
     return res.set('Allow', 'GET').status(405).json({ error: 'Method not allowed' })
   }
-  if (req.originalUrl.split('?')[0] === '/api/jobs') return res.json(jobs)
+  if (req.originalUrl.split('?')[0] === '/api/jobs') {
+    try {
+      const jobs = await Job.find({}, jobListingProjection).sort({ catalogOrder: 1, id: 1 }).lean()
+      return res.json(jobs)
+    } catch {
+      return catalogUnavailable(res)
+    }
+  }
   let id
   try {
     id = decodeURIComponent(req.path.slice(1))
   } catch {
     return res.status(400).json({ error: 'Invalid job identifier' })
   }
-  const job = jobs.find(item => item.id === id)
-  res.status(job ? 200 : 404).json(job ?? { error: 'Job not found' })
+  try {
+    const job = await Job.findOne({ id }, jobListingProjection).lean()
+    return res.status(job ? 200 : 404).json(job ?? { error: 'Job not found' })
+  } catch {
+    return catalogUnavailable(res)
+  }
 })
 
 
 
-app.use('/api/discussions', express.json(), (req, res) => {
+app.use('/api/discussions', express.json(), async (req, res) => {
   res.set('Cache-Control', 'no-store')
   const collection = req.originalUrl.split('?')[0] === '/api/discussions'
   if (req.method !== 'GET' && (collection || req.method !== 'POST')) {
@@ -96,7 +110,11 @@ app.use('/api/discussions', express.json(), (req, res) => {
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)))
   }
   if (!req.account) return res.status(401).json({ error: 'Please sign in to post.' })
-  if (!jobs.some(job => job.id === jobId)) return res.status(404).json({ error: 'Job not found' })
+  try {
+    if (!(await Job.exists({ id: jobId }))) return res.status(404).json({ error: 'Job not found' })
+  } catch {
+    return catalogUnavailable(res)
+  }
   const { topic, body, anonymous = false } = req.body ?? {}
   if (!['Interview', 'Assessment', 'Sponsorship', 'Update'].includes(topic)
     || typeof body !== 'string' || !body.trim() || typeof anonymous !== 'boolean') {
@@ -110,6 +128,45 @@ app.use('/api/discussions', express.json(), (req, res) => {
 }, (error, req, res, next) => {
   if (error.type !== 'entity.parse.failed' && error.type !== 'entity.too.large') return next(error)
   res.status(error.status).json({ error: 'Invalid discussion post.' })
+})
+
+app.post('/api/applications', express.json(), async (req, res) => {
+  res.set('Cache-Control', 'no-store')
+
+  const { jobId, stage = 'Saved', note = '' } = req.body ?? {}
+
+  if (
+    typeof jobId !== 'string' ||
+    !applicationStages.has(stage) ||
+    typeof note !== 'string'
+  ) {
+    return res.status(400).json({ error: 'Invalid application data' })
+  }
+
+  try {
+    if (!(await Job.exists({ id: jobId }))) return res.status(400).json({ error: 'Invalid application data' })
+  } catch {
+    return catalogUnavailable(res)
+  }
+
+  if (applications.some(application => application.jobId === jobId)) {
+    return res.status(409).json({ error: 'Application already exists' })
+  }
+
+  const at = new Date().toISOString()
+
+  const application = {
+    id: 'application-' + randomUUID(),
+    jobId,
+    stage,
+    note,
+    updatedAt: at,
+    history: [{ stage, at }],
+  }
+
+  applications.push(application)
+
+  return res.status(201).json(application)
 })
 
 app.post('/api/applications/:id', express.json(), handleApplicationUpdate)
@@ -228,7 +285,7 @@ app.use('/api/matches', (req, res, next) => {
 
 app.use(express.json())
 
-app.use('/api/matches', (req, res) => {
+app.use('/api/matches', async (req, res) => {
   const saved = req.body?.profile
   if (req.method === 'POST' && (!req.account || !saved || saved.id !== req.account.profile.id || !Number.isInteger(saved.revision) || saved.revision < 1
     || ![saved.major, saved.graduationDate, saved.workAuthorization].every(value => typeof value === 'string' && value.trim())
@@ -242,12 +299,18 @@ app.use('/api/matches', (req, res) => {
   } catch {
     return res.status(400).json({ error: 'Invalid job identifier' })
   }
-  const match = jobs.some(job => job.id === jobId) && matches.find(item => item.jobId === jobId)
-  if (!match) return res.status(404).json({ error: 'Match not found' })
+  let job
+  try {
+    job = await Job.findOne({ id: jobId }, 'match -_id').lean()
+  } catch {
+    return catalogUnavailable(res)
+  }
+  const match = job?.match
+  const criteria = Object.entries(match?.skillWeights ?? {})
+  if (!criteria.length) return res.status(404).json({ error: 'Match not found' })
   if (req.method === 'GET') return res.json(match)
+  // Stored demo weights make profile edits observable without a live AI provider.
   const skills = new Set(saved.skills.map(skill => skill.trim().toLowerCase()))
-  // Fixture weights make profile edits observable; they are not a live AI score.
-  const criteria = Object.entries(match.skillWeights)
   const present = criteria.filter(([skill]) => skills.has(skill.toLowerCase()))
   res.json({
     jobId,
