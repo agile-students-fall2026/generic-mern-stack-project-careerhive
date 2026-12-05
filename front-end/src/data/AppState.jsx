@@ -200,8 +200,22 @@ function AppState(props) {
   }
 
   async function addPost(jobId, post) {
+    if (accountChanging.current) {
+      throw new Error('Your account is changing. Please try again.')
+    }
+
+    const version = profileVersion.current
     const saved = await createDiscussionPost(jobId, post)
-    setPosts((previous) => [saved, ...previous])
+
+    if (version !== profileVersion.current) {
+      throw new Error('Your account changed. Please try again.')
+    }
+
+    setPosts(previous =>
+      previous.some(item => item.id === saved.id)
+        ? previous
+        : [saved, ...previous]
+    )
   }
 
   async function resetAll() {

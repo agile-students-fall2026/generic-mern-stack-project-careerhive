@@ -108,3 +108,38 @@ The authentication integration check uses an isolated test database, verifies ac
 Frontend account switching clears previous application state and rejects stale account-specific responses.
 
 Full profile persistence and server-side Tracker ownership remain the responsibilities of their respective feature issues. Existing demo fixture accounts are available in the automated test environment but are not automatically inserted into the shared development database.
+
+
+
+## Discussion Persistence (#177)
+
+Job discussions are persisted in MongoDB using the Discussion model. Posts retain stable identifiers, job associations, authenticated author identities, topics, body content, anonymity settings, and server-generated timestamps.
+
+Public discussion responses never expose internal author account IDs or request identifiers. Anonymous posts are displayed as Anonymous.
+
+### Setup
+
+Run `npm run db:seed` to populate the job catalog, followed by `npm run db:seed-discussions` to insert missing sample discussions.
+
+Use `NODE_ENV=test` for both commands when working with an isolated test database.
+
+Discussion seeding reuses the existing JSON fixtures and does not overwrite existing posts.
+
+### API
+
+- GET `/api/discussions`
+- GET `/api/discussions/:jobId`
+- Optional `topic` query parameter for both GET endpoints.
+- POST `/api/discussions/:jobId`
+
+Posting requires valid JWT authentication. Author identity is determined by the server rather than client input.
+
+The frontend retains failed drafts and reuses request identifiers when retrying an unchanged submission. MongoDB prevents duplicate posts from repeated requests by the same account.
+
+### Verification
+
+- `NODE_ENV=test npm test`
+- `NODE_ENV=test npm run coverage`
+- `NODE_ENV=test npm run db:discussion-check`
+
+The integration check verifies authenticated posting, anonymous privacy, concurrent retry protection, topic filtering, and persistence across Express restarts. Temporary integration-test records are removed after verification.
