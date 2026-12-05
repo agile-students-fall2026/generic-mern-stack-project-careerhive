@@ -112,19 +112,6 @@ app.use('/api/discussions', express.json(), (req, res) => {
   res.status(error.status).json({ error: 'Invalid discussion post.' })
 })
 
-app.post('/api/profile', async (req, res) => {
-  if (!req.account) return res.status(401).json({ error: 'Please sign in to save your profile.' })
-  const nextProfile = validProfile(req.body, req.account.profile)
-  if (!nextProfile) return res.status(400).json({ error: 'Profile is not valid' })
-  try {
-    const saved = await storeProfile(req.account.profile.email, nextProfile)
-    req.account.profile = saved
-    res.json(saved)
-  } catch {
-    res.status(500).json({ error: 'Profile could not be saved' })
-  }
-})
-
 app.post('/api/applications/:id', express.json(), handleApplicationUpdate)
 app.patch('/api/applications/:id', express.json(), handleApplicationUpdate)
 
@@ -292,12 +279,17 @@ app.get('/api/profile', (req, res) => {
   res.json(req.account?.profile ?? guestProfile)
 })
 
-app.post('/api/profile', (req, res) => {
+app.post('/api/profile', async (req, res) => {
   if (!req.account) return res.status(401).json({ error: 'Please sign in to save your profile.' })
   const nextProfile = validProfile(req.body, req.account.profile)
   if (!nextProfile) return res.status(400).json({ error: 'Profile is not valid' })
-  req.account.profile = nextProfile
-  res.json(nextProfile)
+  try {
+    const saved = await storeProfile(req.account.profile.email, nextProfile)
+    req.account.profile = saved
+    res.json(saved)
+  } catch {
+    res.status(500).json({ error: 'Profile could not be saved' })
+  }
 })
 
 app.get('/api/roles', (req, res) => {

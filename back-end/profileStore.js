@@ -6,7 +6,6 @@ function publicProfile(doc) {
     const plain = typeof doc.toObject === 'function' ? doc.toObject() : doc
     return {
         id: plain.id,
-        accountEmail: plain.accountEmail,
         revision: plain.revision,
         name: plain.name,
         email: plain.email,
@@ -26,7 +25,7 @@ export async function storeProfile(accountEmail, profile) {
     if (mongoose.connection.readyState !== 1) return profile
     const saved = await Profile.findOneAndUpdate(
         { accountEmail },
-        { ...profile, accountEmail, revision: profile.revision + 1 },
+        { ...profile, accountEmail },
         { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
     )
     return publicProfile(saved)
