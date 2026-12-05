@@ -1,6 +1,6 @@
 import './BrowseJobs.css'
 import { useId, useState } from 'react'
-import { formatJobDate, formatMatchScore, formatSponsorship } from '../jobs/formatters.js'
+import { formatJobDate, formatMatchScore, formatSponsorship, formatWorkArrangement } from '../jobs/formatters.js'
 import { DEADLINES, DEFAULT_FILTERS, JOB_TYPES, filterJobs, getJobLocations, searchJobs, sortJobs } from '../jobs/browse.js'
 import JobFilters from './JobFilters.jsx'
 
@@ -25,6 +25,7 @@ function JobCard({ job, getJobHref, matchLabel }) {
         </div>
         <div className="job-card-facts">
           <span className="job-match">{matchLabel}</span>
+          <span>{formatWorkArrangement(job.workArrangement) ?? 'Work arrangement not listed'}</span>
           <span>{sponsorship}</span>
           {deadline
             ? <time dateTime={job.deadline}>Due {deadline}</time>
@@ -50,6 +51,10 @@ export default function BrowseJobs({
   for (const location of filters.locations ?? []) chips.push({
     key: `location-${location}`, label: location,
     remove: () => onFiltersChange({ ...filters, locations: filters.locations.filter((value) => value !== location) }),
+  })
+  for (const arrangement of filters.workArrangements ?? []) chips.push({
+    key: `arrangement-${arrangement}`, label: formatWorkArrangement(arrangement),
+    remove: () => onFiltersChange({ ...filters, workArrangements: filters.workArrangements.filter((value) => value !== arrangement) }),
   })
   if (filters.sponsorsOnly) chips.push({
     key: 'sponsorship', label: 'Sponsors visas', remove: () => onFiltersChange({ ...filters, sponsorsOnly: false }),

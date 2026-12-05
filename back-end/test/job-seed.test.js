@@ -27,9 +27,10 @@ describe('job catalog seed', () => {
       expect([...records.keys()]).to.have.members([...jobs.map(job => job.id), unrelated.id])
       expect(records.get(unrelated.id)).to.deep.equal(unrelated)
       expect(records.get(legacyEntry.id)).not.to.have.property('term')
-      expect(records.get(existing.id)).to.include({ deadline: '2027-01-13', sourceNote: 'Keep this' })
+      expect(records.get(existing.id)).to.include({ deadline: '2027-01-13', sourceNote: 'Keep this', workArrangement: 'hybrid' })
       expect(Object.fromEntries(records.get(existing.id).match.skillWeights)).to.deep.equal({ React: 46, Python: 46, Git: 8 })
-      expect(records.get(jobs.at(-1).id).deadline).to.equal(null)
+      expect(records.get(jobs.at(-1).id)).to.include({ deadline: null, workArrangement: 'remote' })
+      expect(records.get('coffee-design-intern').workArrangement).to.equal('unknown')
       expect(createIndex.mock.calls[0].arguments).to.deep.equal([{ id: 1 }, { unique: true }])
     } finally {
       createIndex.mock.restore()
