@@ -4,7 +4,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { randomUUID } from 'node:crypto'
 import { auth, guestProfile } from './auth.js'
-import { storeProfile } from './profileStore.js'
+import { loadStoredProfile, storeProfile } from './profileStore.js'
 import Job, { jobListingProjection } from './models/Job.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -286,12 +286,28 @@ app.use('/api/matches', (req, res, next) => {
 app.use(express.json())
 
 app.use('/api/matches', async (req, res) => {
-  const saved = req.body?.profile
-  if (req.method === 'POST' && (!req.account || !saved || saved.id !== req.account.profile.id || !Number.isInteger(saved.revision) || saved.revision < 1
-    || ![saved.major, saved.graduationDate, saved.workAuthorization].every(value => typeof value === 'string' && value.trim())
-    || !Array.isArray(saved.skills) || !saved.skills.length
-    || !saved.skills.every(skill => typeof skill === 'string' && skill.trim()))) {
-    return res.status(400).json({ error: 'A complete saved demo profile is required' })
+  let saved
+  if (req.method === 'POST') {
+    const requested = req.body?.profile
+    const incomplete = { error: 'A complete saved demo profile is required' }
+    if (!req.account || requested?.id !== req.account.profileId ||
+      !Number.isInteger(requested.revision) || requested.revision < 1) {
+      return res.status(400).json(incomplete)
+    }
+    try {
+      saved = await loadStoredProfile(req.account.email) ?? req.account.profile
+    } catch {
+      return res.status(503).json({ error: 'Saved profile unavailable. Try again.' })
+    }
+    if (saved.id !== requested.id ||
+      ![saved.major, saved.graduationDate, saved.workAuthorization].every(value => typeof value === 'string' && value.trim()) ||
+      !Array.isArray(saved.skills) || !saved.skills.length ||
+      !saved.skills.every(skill => typeof skill === 'string' && skill.trim())) {
+      return res.status(400).json(incomplete)
+    }
+    if (saved.revision !== requested.revision) {
+      return res.status(409).json({ error: 'Your saved profile has changed. Reload and try again.' })
+    }
   }
   let jobId
   try {

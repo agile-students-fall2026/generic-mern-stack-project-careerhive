@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { use, expect } from 'chai'
 import { default as chaiHttp, request } from 'chai-http'
 
-import app from '../app.js'
+import app from '../test-support/app.js'
 import { mockJobCollection } from '../test-support/job-catalog.js'
 
 
@@ -37,26 +37,40 @@ describe('match routes', () => {
     expect(res.body).not.to.have.property('skillWeights')
   })
 
-  it('recomputes saved skill changes, including duplicate skills and a real zero score', async () => {
-    const full = await agent.post(path).send({ profile: { ...profile, revision: 2, skills: [' react ', 'PYTHON', 'git', 'Git'] } })
-    expect(full.body).to.include({ score: 100, profileRevision: 2 })
-    expect(full.body.missingSkills).to.deep.equal([])
-    expect(full.body.fitExplanation).to.have.length(3)
-    const zero = await agent.post(path).send({ profile: { ...profile, revision: 3, skills: ['Unrelated skill'] } })
-    expect(zero.body).to.include({ score: 0, profileRevision: 3 })
-    expect(zero.body.fitExplanation).to.deep.equal([])
-    expect(zero.body.missingSkills).to.deep.equal(Object.keys(fixtures[0].skillWeights))
-    expect((await agent.get(path)).body).to.deep.equal(fixtures[0])
+  it('uses the signed-in profile when requests include extra skill fields', async () => {
+    const result = await agent.post(path).send({ profile: { id: profile.id, revision: profile.revision, skills: ['Git'] } })
+    expect(result).to.have.status(200)
+    expect(result.body).to.include({ profileId: profile.id, profileRevision: profile.revision, score: 92 })
+    expect(result.body.missingSkills).to.deep.equal(['Git'])
   })
 
-  it('rejects missing, foreign or incomplete demo profiles', async () => {
-    const changes = [{ id: 'another-profile' }, { revision: 0 }, { revision: 1.5 },
-      { major: ' ' }, { graduationDate: '' }, { workAuthorization: null },
-      { skills: [] }, { skills: [' '] }, { skills: [12] }]
-    for (const saved of [undefined, null, ...changes.map(change => ({ ...profile, ...change }))]) {
+  it('rejects a profile revision that differs from the current saved revision', async () => {
+    const result = await agent.post(path).send({ profile: { ...profile, revision: profile.revision + 1 } })
+    expect(result).to.have.status(409)
+    expect(result.body.error).to.match(/saved profile has changed/i)
+  })
+
+  it('rejects missing or foreign profile identities and malformed revisions', async () => {
+    for (const saved of [undefined, null, { ...profile, id: 'another-profile' },
+      { ...profile, revision: 0 }, { ...profile, revision: 1.5 }]) {
       const res = await agent.post(path).send({ profile: saved })
       expect(res).to.have.status(400)
       expect(res.body).to.deep.equal({ error: 'A complete saved demo profile is required' })
+    }
+  })
+
+  it('requires matching inputs in the saved profile', async () => {
+    const other = request.agent(app)
+    try {
+      const signup = await other.post('/api/signup').send({
+        name: 'Incomplete Match Profile', email: 'missing-match-inputs@example.test', password: 'demo-password',
+      })
+      expect(signup).to.have.status(201)
+      const res = await other.post(path).send({ profile: { ...profile, id: signup.body.profile.id } })
+      expect(res).to.have.status(400)
+      expect(res.body).to.deep.equal({ error: 'A complete saved demo profile is required' })
+    } finally {
+      other.close()
     }
   })
 
