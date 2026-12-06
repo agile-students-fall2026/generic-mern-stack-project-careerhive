@@ -1,9 +1,209 @@
-.tracker h1,
+
+/* My Tracker */
+
+.tracker {
+  min-width: 0;
+  color: var(--color-text);
+}
+
+.tracker-heading {
+  margin-bottom: var(--space-4);
+}
+
+.tracker-heading h1 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--page-title-size);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.tracker-heading p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+/* Application summary */
+
+.tracker-total {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.tracker-total span {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.tracker-total strong {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+}
+
+/* Filter and sort controls */
+
+.tracker-controls {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 140px), 1fr)
+  );
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.tracker-controls label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.tracker-controls select {
+  min-width: 0;
+  font-weight: 400;
+}
+
+/* Stage groups */
+
+.tracker-stage {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.tracker-stage > h3 {
+  margin: 0;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+/* Application cards */
+
+.tracker-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.tracker-card-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.tracker-card-heading img {
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.tracker-card-identity {
+  min-width: 0;
+}
+
+.tracker-card h4 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.tracker-card-company {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.tracker-card-stage {
+  margin: 14px 0 12px;
+  padding: 3px 7px;
+  background: var(--color-accent-surface);
+  color: var(--color-accent-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Application metadata */
+
+.tracker-card-facts {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 128px), 1fr)
+  );
+  gap: var(--space-3);
+  width: 100%;
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.tracker-card-facts > div {
+  min-width: 0;
+}
+
+.tracker-card-facts dt {
+  margin: 0 0 4px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.tracker-card-facts dd {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.tracker-card .ui-button {
+  width: 100%;
+  margin-top: var(--space-4);
+}
+
+.tracker-expand {
+  width: 100%;
+}
+
+/* Empty state */
+
+.tracker-empty {
+  padding: var(--space-6) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.tracker-empty h2 {
+  margin: 0 0 var(--space-2);
+  font-size: 1.125rem;
+}
+
+.tracker-empty p {
+  margin: 0;
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+
+/* Existing Application Details styles */
+
 .application-details h1 {
   font-size: var(--page-title-size);
 }
 
-.tracker-controls,
 .application-actions {
   display: flex;
   flex-wrap: wrap;
@@ -11,12 +211,10 @@
   margin: var(--space-4) 0;
 }
 
-.tracker-controls label,
 .application-actions > button {
   flex: 1 1 140px;
 }
 
-.tracker-card,
 .application-details > section {
   padding: var(--space-4);
   margin: var(--space-3) 0;
@@ -24,18 +222,8 @@
   overflow-wrap: anywhere;
 }
 
-.tracker-card h4,
 .application-details h3 {
   margin: 0 0 var(--space-2);
-}
-
-.tracker-card p {
-  margin: 4px 0;
-}
-
-.tracker-card .ui-button {
-  width: 100%;
-  margin-top: var(--space-3);
 }
 
 .application-dialog {

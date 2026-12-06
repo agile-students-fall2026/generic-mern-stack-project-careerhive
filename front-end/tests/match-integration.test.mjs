@@ -227,6 +227,97 @@ test('Tracker keeps two previews per stage, expands real records and explains an
   assert.ok(contains('No applications in this stage.'))
 })
 
+
+test('Tracker displays a clear empty state with no applications', async () => {
+  applicationStore = []
+
+  await mount('/tracker')
+
+  await waitFor(() =>
+    contains('No tracked applications yet.')
+  )
+
+  const tracker = document.querySelector('.tracker')
+
+  assert.ok(tracker)
+
+  assert.equal(
+    tracker.querySelector('.tracker-total strong').textContent,
+    '0'
+  )
+
+  assert.equal(
+    tracker.querySelectorAll('.tracker-card').length,
+    0
+  )
+
+  assert.equal(
+    tracker.querySelectorAll('.tracker-stage').length,
+    0
+  )
+
+  assert.ok(tracker.querySelector('.tracker-empty[role="status"]'))
+
+  assert.ok(
+    contains('Save a job to get started.')
+  )
+
+  assert.equal(
+    tracker.querySelectorAll('select').length,
+    2
+  )
+})
+
+test('Tracker preserves sorting and View Details behavior after the layout update', async () => {
+  applicationStore = jobs.slice(0, 3).map((job, index) => ({
+    ...applications[0],
+    id: 'tracker-layout-' + index,
+    jobId: job.id,
+    stage: 'Saved',
+    updatedAt: `2026-11-0${index + 1}T12:00:00.000Z`,
+  }))
+
+  await mount('/tracker')
+
+  await waitFor(() =>
+    Boolean(button('View Details'))
+  )
+
+  const titles = () =>
+    [...document.querySelectorAll('.tracker-card h4')]
+      .map(heading => heading.textContent)
+
+  assert.deepEqual(titles(), [
+    jobs[0].title,
+    jobs[1].title,
+  ])
+
+  const sort = document.querySelectorAll(
+    '.tracker-controls select'
+  )[1]
+
+  await act(async () => {
+    sort.value = 'updated'
+    sort.dispatchEvent(
+      new window.Event('change', { bubbles: true })
+    )
+  })
+
+  assert.deepEqual(titles(), [
+    jobs[2].title,
+    jobs[1].title,
+  ])
+
+  await click(button('View Details'))
+
+  await waitFor(() =>
+    contains('Application Details')
+  )
+
+  assert.ok(contains(jobs[2].title))
+})
+
+
 test('stage dialog cancels safely, retains a failed choice and prevents duplicate writes', async () => {
   const saved = applications[0]
   await mount('/tracker?application=' + saved.id)
