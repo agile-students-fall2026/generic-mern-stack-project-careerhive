@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto'
 import { auth, guestProfile } from './auth.js'
 import { loadStoredProfile, storeProfile } from './profileStore.js'
 import Job, { jobListingProjection } from './models/Job.js'
+import Application from './models/Application.js'
+import mongoose from 'mongoose'
 import { mongoDiscussions } from './discussion-store.js'
 import { DISCUSSION_TOPICS } from './models/Discussion.js'
 
@@ -227,15 +229,33 @@ app.use('/api/discussions', express.json(), async (req, res) => {
 })
 
 
+function databaseReady() {
+  return mongoose.connection.readyState === 1
+}
+
+function trackerUnavailable(res) {
+  return res.status(503).json({ error: 'Tracker unavailable' })
+}
+
+function publicApplication(doc) {
+  const { id, jobId, stage, note, updatedAt, history } = doc.toObject()
+  return { id, jobId, stage, note, updatedAt, history }
+}
+
 app.post('/api/applications', express.json(), async (req, res) => {
   res.set('Cache-Control', 'no-store')
+
+  if (!req.account) {
+    return res.status(401).json({ error: 'Please sign in to save jobs.' })
+  }
 
   const { jobId, stage = 'Saved', note = '' } = req.body ?? {}
 
   if (
     typeof jobId !== 'string' ||
     !applicationStages.has(stage) ||
-    typeof note !== 'string'
+    typeof note !== 'string' ||
+    note.length > 1000
   ) {
     return res.status(400).json({ error: 'Invalid application data' })
   }
@@ -246,24 +266,33 @@ app.post('/api/applications', express.json(), async (req, res) => {
     return catalogUnavailable(res)
   }
 
-  if (applications.some(application => application.jobId === jobId)) {
-    return res.status(409).json({ error: 'Application already exists' })
-  }
+  if (!databaseReady()) return trackerUnavailable(res)
 
+  const ownerEmail = req.account.email
   const at = new Date().toISOString()
 
-  const application = {
-    id: 'application-' + randomUUID(),
-    jobId,
-    stage,
-    note,
-    updatedAt: at,
-    history: [{ stage, at }],
+  try {
+    if (await Application.exists({ ownerEmail, jobId })) {
+      return res.status(409).json({ error: 'Application already exists' })
+    }
+
+    const application = await Application.create({
+      id: 'application-' + randomUUID(),
+      ownerEmail,
+      jobId,
+      stage,
+      note,
+      updatedAt: at,
+      history: [{ stage, at }],
+    })
+
+    return res.status(201).json(publicApplication(application))
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ error: 'Application already exists' })
+    }
+    return trackerUnavailable(res)
   }
-
-  applications.push(application)
-
-  return res.status(201).json(application)
 })
 
 app.post('/api/applications/:id', express.json(), handleApplicationUpdate)
@@ -345,26 +374,39 @@ app.delete('/api/applications/:id', (req, res) => {
 
 
 
-app.use('/api/applications', (req, res) => {
+app.use('/api/applications', async (req, res) => {
   res.set('Cache-Control', 'no-store')
+  const isCollection = req.originalUrl.split('?')[0] === '/api/applications'
   if (req.method !== 'GET') {
-
-    const isCollection = req.originalUrl.split('?')[0] === '/api/applications'
     const allowed = isCollection ? 'GET, POST' : 'GET, POST, PATCH, DELETE'
 
     return res.set('Allow', allowed)
       .status(405)
       .json({ error: 'Method not allowed' })
   }
-  if (req.originalUrl.split('?')[0] === '/api/applications') return res.json(applications)
   let id
   try {
-    id = decodeURIComponent(req.path.slice(1))
+    if (!isCollection) id = decodeURIComponent(req.path.slice(1))
   } catch {
     return res.status(400).json({ error: 'Invalid application identifier' })
   }
-  const application = applications.find(item => item.id === id)
-  res.status(application ? 200 : 404).json(application ?? { error: 'Application not found' })
+  // Signed-out visitors see an empty tracker so the app still loads.
+  if (!req.account) {
+    return isCollection
+      ? res.json([])
+      : res.status(404).json({ error: 'Application not found' })
+  }
+  if (!databaseReady()) return trackerUnavailable(res)
+  const fields = { _id: 0, id: 1, jobId: 1, stage: 1, note: 1, updatedAt: 1, history: 1 }
+  try {
+    if (isCollection) {
+      return res.json(await Application.find({ ownerEmail: req.account.email }, fields).sort({ _id: 1 }).lean())
+    }
+    const application = await Application.findOne({ id, ownerEmail: req.account.email }, fields).lean()
+    return res.status(application ? 200 : 404).json(application ?? { error: 'Application not found' })
+  } catch {
+    return trackerUnavailable(res)
+  }
 })
 
 app.use('/api/applications', (error, req, res, next) => {
