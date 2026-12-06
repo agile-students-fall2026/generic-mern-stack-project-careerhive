@@ -375,20 +375,29 @@ async function handleApplicationUpdate(req, res) {
 }
 
 
-app.delete('/api/applications/:id', (req, res) => {
+app.delete('/api/applications/:id', async (req, res) => {
   res.set('Cache-Control', 'no-store')
 
-  const index = applications.findIndex(
-    item => item.id === req.params.id
-  )
-
-  if (index === -1) {
-    return res.status(404).json({ error: 'Application not found' })
+  if (!req.account) {
+    return res.status(401).json({ error: 'Please sign in to update your tracker.' })
   }
 
-  applications.splice(index, 1)
+  if (!databaseReady()) return trackerUnavailable(res)
 
-  return res.status(204).end()
+  try {
+    const { deletedCount } = await Application.deleteOne({
+      id: req.params.id,
+      ownerEmail: req.account.email,
+    })
+
+    if (!deletedCount) {
+      return res.status(404).json({ error: 'Application not found' })
+    }
+
+    return res.status(204).end()
+  } catch {
+    return trackerUnavailable(res)
+  }
 })
 
 
