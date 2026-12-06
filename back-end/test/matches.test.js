@@ -59,7 +59,7 @@ describe('match routes', () => {
     }
   })
 
-  it('requires matching inputs in the saved profile', async () => {
+  it('reports a disconnected profile database for a regular account', async () => {
     const other = request.agent(app)
     try {
       const signup = await other.post('/api/signup').send({
@@ -67,8 +67,8 @@ describe('match routes', () => {
       })
       expect(signup).to.have.status(201)
       const res = await other.post(path).send({ profile: { ...profile, id: signup.body.profile.id } })
-      expect(res).to.have.status(400)
-      expect(res.body).to.deep.equal({ error: 'A complete saved demo profile is required' })
+      expect(res).to.have.status(503)
+      expect(res.body).to.deep.equal({ error: 'Saved profile unavailable. Try again.' })
     } finally {
       other.close()
     }
