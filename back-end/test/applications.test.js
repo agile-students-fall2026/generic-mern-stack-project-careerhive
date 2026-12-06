@@ -99,4 +99,35 @@ describe('stored applications', function () {
     const unknown = await agent.post('/api/applications').send({ jobId: 'unknown-job' })
     expect(unknown).to.have.status(400)
   })
+
+  it('saves stage history and notes, then removes the job', async () => {
+    const created = await agent.post('/api/applications').send({ jobId: jobs[1].id })
+    const id = created.body.id
+
+    const updated = await agent.post('/api/applications/' + id).send({ stage: 'Applied' })
+    expect(updated).to.have.status(200)
+    expect(updated.body.stage).to.equal('Applied')
+    expect(updated.body.history.map(item => item.stage)).to.deep.equal(['Saved', 'Applied'])
+
+    const noted = await agent.patch('/api/applications/' + id).send({ note: 'Updated note' })
+    expect(noted.body.note).to.equal('Updated note')
+    expect(noted.body.history).to.have.length(2)
+
+    const saved = await Application.findOne({ id }).lean()
+    expect(saved.stage).to.equal('Applied')
+    expect(saved.note).to.equal('Updated note')
+
+    const otherUpdate = await other.patch('/api/applications/' + id).send({ stage: 'Offer' })
+    expect(otherUpdate).to.have.status(404)
+    const otherRemove = await other.delete('/api/applications/' + id)
+    expect(otherRemove).to.have.status(404)
+
+    const invalid = await agent.patch('/api/applications/' + id).send({ stage: 'Hired' })
+    expect(invalid).to.have.status(400)
+
+    const removed = await agent.delete('/api/applications/' + id)
+    expect(removed).to.have.status(204)
+    const missing = await agent.get('/api/applications/' + id)
+    expect(missing).to.have.status(404)
+  })
 })
