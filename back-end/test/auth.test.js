@@ -161,6 +161,31 @@ describe('account profiles', function () {
     expect((await send('profile', { ...edited.data, id: second.data.profile.id }, login.cookie)).status).to.equal(400)
   })
 
+  it('rejects matches when a regular account has only a cached profile', async () => {
+    const session = await send('signup', account('MissingStoredProfile'))
+    expect(session.status).to.equal(201)
+    const matchPath = 'matches/brightspace-software-intern'
+    expect((await send(matchPath, { profile: session.data.profile }, session.cookie)).status).to.equal(400)
+
+    const saved = await send('profile', {
+      ...session.data.profile,
+      major: 'Computer Science',
+      graduationDate: '2028-05-01',
+      workAuthorization: 'Demo option',
+      skills: ['Python'],
+    }, session.cookie)
+    expect(saved.status).to.equal(200)
+    const profile = { id: saved.data.id, revision: saved.data.revision }
+    expect((await send(matchPath, { profile }, session.cookie)).status).to.equal(200)
+
+    const removed = await Profile.deleteOne({ accountEmail: saved.data.email })
+    expect(removed.deletedCount).to.equal(1)
+    expect((await send('profile', undefined, session.cookie)).data).to.deep.equal(saved.data)
+    const match = await send(matchPath, { profile }, session.cookie)
+    expect(match.status).to.equal(400)
+    expect(match.data).to.deep.equal({ error: 'A complete saved demo profile is required' })
+  })
+
   it('keeps the current profile on failed login, duplicate signup and invalid input', async () => {
     const input = account('Failures')
     const session = await send('signup', input)

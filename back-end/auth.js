@@ -125,22 +125,28 @@ export async function configureAuth(app, {
   }
 }
 
+function isDemoAccount(account) {
+  return account.email === normalizeEmail(demo.email) && account.profileId === demo.id
+}
+
+export function getStarterDemoProfile(account) {
+  return isDemoAccount(account) && account.profile.revision === demo.revision
+    ? structuredClone(demo)
+    : null
+}
+
 async function accountView(state, record) {
   const id = String(record._id)
 
   if (!state.profiles.has(id)) {
     const stored = await loadStoredProfile(record.email)
-    const isDemo =
-      record.email === normalizeEmail(demo.email) &&
-      record.profileId === demo.id
-
     state.profiles.set(id, {
       id,
       _id: id,
       email: record.email,
       name: record.name,
       profileId: record.profileId,
-      profile: stored ?? (isDemo
+      profile: stored ?? (isDemoAccount(record)
         ? structuredClone(demo)
         : blankProfile(record.name, record.email, record.profileId)),
     })

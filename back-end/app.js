@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { randomUUID } from 'node:crypto'
-import { auth, guestProfile } from './auth.js'
+import { auth, getStarterDemoProfile, guestProfile } from './auth.js'
 import { loadStoredProfile, storeProfile } from './profileStore.js'
 import Job, { jobListingProjection } from './models/Job.js'
 import Application from './models/Application.js'
@@ -465,12 +465,17 @@ app.use('/api/matches', async (req, res) => {
       !Number.isInteger(requested.revision) || requested.revision < 1) {
       return res.status(400).json(incomplete)
     }
-    try {
-      saved = await loadStoredProfile(req.account.email) ?? req.account.profile
-    } catch {
-      return res.status(503).json({ error: 'Saved profile unavailable. Try again.' })
+    const starter = getStarterDemoProfile(req.account)
+    const unavailable = { error: 'Saved profile unavailable. Try again.' }
+    if (!starter && mongoose.connection.readyState !== 1) {
+      return res.status(503).json(unavailable)
     }
-    if (saved.id !== requested.id ||
+    try {
+      saved = await loadStoredProfile(req.account.email) ?? starter
+    } catch {
+      return res.status(503).json(unavailable)
+    }
+    if (!saved || saved.id !== requested.id ||
       ![saved.major, saved.graduationDate, saved.workAuthorization].every(value => typeof value === 'string' && value.trim()) ||
       !Array.isArray(saved.skills) || !saved.skills.length ||
       !saved.skills.every(skill => typeof skill === 'string' && skill.trim())) {
