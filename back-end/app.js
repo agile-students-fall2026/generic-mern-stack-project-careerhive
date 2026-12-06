@@ -14,7 +14,6 @@ import { DISCUSSION_TOPICS } from './models/Discussion.js'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
 const roles = JSON.parse(readFileSync(new URL('./data/roles.json', import.meta.url), 'utf8'))
-const applications = JSON.parse(readFileSync(new URL('./data/applications.json', import.meta.url), 'utf8'))
 
 
 const applicationStages = new Set([
