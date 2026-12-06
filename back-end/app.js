@@ -360,26 +360,39 @@ app.delete('/api/applications/:id', (req, res) => {
 
 
 
-app.use('/api/applications', (req, res) => {
+app.use('/api/applications', async (req, res) => {
   res.set('Cache-Control', 'no-store')
+  const isCollection = req.originalUrl.split('?')[0] === '/api/applications'
   if (req.method !== 'GET') {
-
-    const isCollection = req.originalUrl.split('?')[0] === '/api/applications'
     const allowed = isCollection ? 'GET, POST' : 'GET, POST, PATCH, DELETE'
 
     return res.set('Allow', allowed)
       .status(405)
       .json({ error: 'Method not allowed' })
   }
-  if (req.originalUrl.split('?')[0] === '/api/applications') return res.json(applications)
   let id
   try {
-    id = decodeURIComponent(req.path.slice(1))
+    if (!isCollection) id = decodeURIComponent(req.path.slice(1))
   } catch {
     return res.status(400).json({ error: 'Invalid application identifier' })
   }
-  const application = applications.find(item => item.id === id)
-  res.status(application ? 200 : 404).json(application ?? { error: 'Application not found' })
+  // Signed-out visitors see an empty tracker so the app still loads.
+  if (!req.account) {
+    return isCollection
+      ? res.json([])
+      : res.status(404).json({ error: 'Application not found' })
+  }
+  if (!databaseReady()) return trackerUnavailable(res)
+  const fields = { _id: 0, id: 1, jobId: 1, stage: 1, note: 1, updatedAt: 1, history: 1 }
+  try {
+    if (isCollection) {
+      return res.json(await Application.find({ ownerEmail: req.account.email }, fields).sort({ _id: 1 }).lean())
+    }
+    const application = await Application.findOne({ id, ownerEmail: req.account.email }, fields).lean()
+    return res.status(application ? 200 : 404).json(application ?? { error: 'Application not found' })
+  } catch {
+    return trackerUnavailable(res)
+  }
 })
 
 app.use('/api/applications', (error, req, res, next) => {
