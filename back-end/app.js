@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto'
 import { auth, guestProfile } from './auth.js'
 import { loadStoredProfile, storeProfile } from './profileStore.js'
 import Job, { jobListingProjection } from './models/Job.js'
+import Application from './models/Application.js'
+import mongoose from 'mongoose'
 import { mongoDiscussions } from './discussion-store.js'
 import { DISCUSSION_TOPICS } from './models/Discussion.js'
 
@@ -226,6 +228,19 @@ app.use('/api/discussions', express.json(), async (req, res) => {
   })
 })
 
+
+function databaseReady() {
+  return mongoose.connection.readyState === 1
+}
+
+function trackerUnavailable(res) {
+  return res.status(503).json({ error: 'Tracker unavailable' })
+}
+
+function publicApplication(doc) {
+  const { id, jobId, stage, note, updatedAt, history } = doc.toObject()
+  return { id, jobId, stage, note, updatedAt, history }
+}
 
 app.post('/api/applications', express.json(), async (req, res) => {
   res.set('Cache-Control', 'no-store')
