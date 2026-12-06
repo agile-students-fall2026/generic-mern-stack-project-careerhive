@@ -245,12 +245,17 @@ function publicApplication(doc) {
 app.post('/api/applications', express.json(), async (req, res) => {
   res.set('Cache-Control', 'no-store')
 
+  if (!req.account) {
+    return res.status(401).json({ error: 'Please sign in to save jobs.' })
+  }
+
   const { jobId, stage = 'Saved', note = '' } = req.body ?? {}
 
   if (
     typeof jobId !== 'string' ||
     !applicationStages.has(stage) ||
-    typeof note !== 'string'
+    typeof note !== 'string' ||
+    note.length > 1000
   ) {
     return res.status(400).json({ error: 'Invalid application data' })
   }
@@ -261,24 +266,33 @@ app.post('/api/applications', express.json(), async (req, res) => {
     return catalogUnavailable(res)
   }
 
-  if (applications.some(application => application.jobId === jobId)) {
-    return res.status(409).json({ error: 'Application already exists' })
-  }
+  if (!databaseReady()) return trackerUnavailable(res)
 
+  const ownerEmail = req.account.email
   const at = new Date().toISOString()
 
-  const application = {
-    id: 'application-' + randomUUID(),
-    jobId,
-    stage,
-    note,
-    updatedAt: at,
-    history: [{ stage, at }],
+  try {
+    if (await Application.exists({ ownerEmail, jobId })) {
+      return res.status(409).json({ error: 'Application already exists' })
+    }
+
+    const application = await Application.create({
+      id: 'application-' + randomUUID(),
+      ownerEmail,
+      jobId,
+      stage,
+      note,
+      updatedAt: at,
+      history: [{ stage, at }],
+    })
+
+    return res.status(201).json(publicApplication(application))
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ error: 'Application already exists' })
+    }
+    return trackerUnavailable(res)
   }
-
-  applications.push(application)
-
-  return res.status(201).json(application)
 })
 
 app.post('/api/applications/:id', express.json(), handleApplicationUpdate)
