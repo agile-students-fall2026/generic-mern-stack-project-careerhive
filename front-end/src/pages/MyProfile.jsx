@@ -120,7 +120,7 @@ function MyProfile() {
         try {
             await cancelResumeReview()
             setReview(null)
-            setDraft(null)
+            setEdits(null)
         } catch (error) {
             setUploadError(error.message)
         }
@@ -213,7 +213,7 @@ function MyProfile() {
                                 <input
                                     id={'review-' + name}
                                     value={draft[name]}
-                                    onChange={(event) => setDraft({ ...draft, [name]: event.target.value })}
+                                    onChange={(event) => setEdits({ ...draft, [name]: event.target.value })}
                                 />
                                 <span>{review[name].status}{review[name].evidence ? ': ' + review[name].evidence : ''}</span>
                             </label>
@@ -223,7 +223,7 @@ function MyProfile() {
                             <input
                                 id="review-skills"
                                 value={draft.skills}
-                                onChange={(event) => setDraft({ ...draft, skills: event.target.value })}
+                                onChange={(event) => setEdits({ ...draft, skills: event.target.value })}
                             />
                         </label>
                         <ul>
