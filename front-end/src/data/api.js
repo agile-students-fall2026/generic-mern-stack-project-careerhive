@@ -47,6 +47,50 @@ export async function uploadResume(file) {
   return resume
 }
 
+function reviewField(field) {
+  if (!field || typeof field.value !== 'string' || typeof field.evidence !== 'string'
+    || !['found', 'unknown', 'needs-review'].includes(field.status)) {
+    throw new Error('The resume review was not usable. Try again or edit your profile.')
+  }
+  return { value: field.value, evidence: field.evidence, status: field.status }
+}
+
+function reviewResponse(data) {
+  const names = ['degree', 'major', 'school', 'graduationDate', 'workAuthorization']
+  if (!data || typeof data.profileRevision !== 'number' || !Array.isArray(data.skills)) {
+    throw new Error('The resume review was not usable. Try again or edit your profile.')
+  }
+  const review = {
+    resumeUpdatedAt: data.resumeUpdatedAt,
+    profileRevision: data.profileRevision,
+    skills: data.skills.map(reviewField),
+  }
+  for (const name of names) review[name] = reviewField(data[name])
+  return review
+}
+
+export async function getResumeReview() {
+  const response = await fetch('/api/resume/review', { headers: { Accept: 'application/json' } })
+  if (response.status === 401 || response.status === 404) return null
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data?.error || 'Resume review is unavailable. Try again or edit your profile.')
+  return reviewResponse(data)
+}
+
+export async function startResumeReview() {
+  const response = await fetch('/api/resume/review', {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data?.error || 'Resume review is unavailable. Try again or edit your profile.')
+  return reviewResponse(data)
+}
+
+export function cancelResumeReview() {
+  return post('/api/resume/review/cancel', {})
+}
+
 export function getApplications() {
   return request('/api/applications')
 }

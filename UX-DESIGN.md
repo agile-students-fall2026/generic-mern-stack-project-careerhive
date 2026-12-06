@@ -140,7 +140,7 @@ Users can correct their entries and retry Create Account, or use the existing Lo
 
 #### 6. Profile Setup
 
-Collects the info CareerHive uses to recommend jobs and calculate AI match scores: major, graduation date, skills, the type of roles they want, preferred locations, and work authorization. My Profile also accepts one text-based PDF resume up to 5 MB. The upload shows progress, success, or a recoverable error, and a reload shows the active resume filename. Editing the profile stays available and does not depend on the resume.
+Collects the info CareerHive uses to recommend jobs and calculate AI match scores: major, graduation date, skills, the type of roles they want, preferred locations, and work authorization. My Profile also accepts one text-based PDF resume up to 5 MB. The upload shows progress, success, or a recoverable error, and a reload shows the active resume filename. Review resume fields shows an editable preview from that resume. The saved profile changes only after Save reviewed profile, and Cancel leaves it unchanged. Editing the profile stays available and does not depend on the resume.
 
 For the current demo (#150), Setup and Edit Profile share major, May/December graduation-term, and work-authorization dropdowns. Preferred locations can add one or more U.S. states; free-text additions are disabled. Existing saved values are preserved, and location tags can be removed.
 

@@ -12,7 +12,9 @@ import { mongoDiscussions } from './discussion-store.js'
 import { DISCUSSION_TOPICS } from './models/Discussion.js'
 import { receiveResume } from './resumeUpload.js'
 import { extractResumeText, resumeFilename } from './resumeText.js'
-import { loadResume, replaceResume } from './resumeStore.js'
+import { loadResume, loadResumeText, replaceResume } from './resumeStore.js'
+import { parseResumeText } from './resumeParse.js'
+import { discardResumeReview, loadResumeReview, reviewIsCurrent, sameTime, saveResumeReview } from './resumeReviewStore.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -532,8 +534,18 @@ app.post('/api/profile', async (req, res) => {
   const nextProfile = validProfile(req.body, req.account.profile)
   if (!nextProfile) return res.status(400).json({ error: 'Profile is not valid' })
   try {
+    if (req.body?.resumeReview) {
+      const review = await loadResumeReview(req.account.email)
+      const resume = await loadResumeText(req.account.email)
+      if (!reviewIsCurrent(review, resume, req.account.profile.revision)
+        || review.profileRevision !== req.body.resumeReview.profileRevision
+        || !sameTime(review.resumeUpdatedAt, req.body.resumeReview.resumeUpdatedAt)) {
+        return res.status(409).json({ error: 'This resume review is out of date. Review the resume again.' })
+      }
+    }
     const saved = await storeProfile(req.account.profile.email, nextProfile)
     req.account.profile = saved
+    if (req.body?.resumeReview) await discardResumeReview(req.account.email)
     res.json(saved)
   } catch {
     res.status(500).json({ error: 'Profile could not be saved' })
@@ -584,6 +596,54 @@ app.post('/api/resume', receiveResume, async (req, res) => {
     res.status(status).json({
       error: status === 400 ? error.message : 'Resume could not be saved.',
     })
+  }
+})
+
+app.get('/api/resume/review', async (req, res) => {
+  if (!req.account) return res.status(401).json({ error: 'Sign in to review your resume.' })
+  if (!databaseReady()) return res.status(503).json({ error: 'Resume review is unavailable. Try again or edit your profile.' })
+  try {
+    const review = await loadResumeReview(req.account.email)
+    const resume = await loadResumeText(req.account.email)
+    if (!reviewIsCurrent(review, resume, req.account.profile.revision)) {
+      await discardResumeReview(req.account.email)
+      return res.status(404).json({ error: 'No resume review is ready.' })
+    }
+    res.json(review)
+  } catch {
+    res.status(500).json({ error: 'Resume review is unavailable. Try again or edit your profile.' })
+  }
+})
+
+app.post('/api/resume/review', async (req, res) => {
+  if (!req.account) return res.status(401).json({ error: 'Sign in to review your resume.' })
+  if (!databaseReady()) return res.status(503).json({ error: 'Resume review is unavailable. Try again or edit your profile.' })
+  try {
+    const resume = await loadResumeText(req.account.email)
+    if (!resume?.text) return res.status(404).json({ error: 'No resume uploaded.' })
+    const fields = await parseResumeText(resume.text)
+    res.json(await saveResumeReview(req.account.email, {
+      ...fields,
+      resumeId: resume.id,
+      resumeUpdatedAt: resume.updatedAt,
+      profileRevision: req.account.profile.revision,
+    }))
+  } catch (error) {
+    const status = error.status || 502
+    res.status(status).json({
+      error: error.status ? error.message : 'Resume review is unavailable. Try again or edit your profile.',
+    })
+  }
+})
+
+app.post('/api/resume/review/cancel', async (req, res) => {
+  if (!req.account) return res.status(401).json({ error: 'Sign in to review your resume.' })
+  if (!databaseReady()) return res.status(503).json({ error: 'Resume review is unavailable. Try again or edit your profile.' })
+  try {
+    await discardResumeReview(req.account.email)
+    res.json({ ok: true })
+  } catch {
+    res.status(500).json({ error: 'Resume review is unavailable. Try again or edit your profile.' })
   }
 })
 
