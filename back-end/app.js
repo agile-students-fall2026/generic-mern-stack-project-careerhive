@@ -10,6 +10,9 @@ import Application from './models/Application.js'
 import mongoose from 'mongoose'
 import { mongoDiscussions } from './discussion-store.js'
 import { DISCUSSION_TOPICS } from './models/Discussion.js'
+import { receiveResume } from './resumeUpload.js'
+import { extractResumeText, resumeFilename } from './resumeText.js'
+import { loadResume, replaceResume } from './resumeStore.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -540,6 +543,48 @@ app.post('/api/profile', async (req, res) => {
 app.get('/api/roles', (req, res) => {
   res.set('Cache-Control', 'no-store')
   res.json(roles)
+})
+
+app.use('/api/resume', (req, res, next) => {
+  res.set('Cache-Control', 'no-store')
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return res.set('Allow', 'GET, POST').status(405).json({ error: 'Method not allowed' })
+  }
+  next()
+})
+
+app.get('/api/resume', async (req, res) => {
+  if (!req.account) return res.status(401).json({ error: 'Sign in to view your resume.' })
+  if (!databaseReady()) return res.status(503).json({ error: 'Resume storage is unavailable.' })
+  try {
+    const resume = await loadResume(req.account.email)
+    if (!resume) return res.status(404).json({ error: 'No resume uploaded.' })
+    res.json(resume)
+  } catch {
+    res.status(500).json({ error: 'Resume could not be loaded.' })
+  }
+})
+
+app.post('/api/resume', receiveResume, async (req, res) => {
+  if (!req.account) return res.status(401).json({ error: 'Sign in to upload a resume.' })
+  if (!databaseReady()) return res.status(503).json({ error: 'Resume storage is unavailable.' })
+  const file = req.file
+  const filename = resumeFilename(file?.originalname)
+  if (!file || file.mimetype !== 'application/pdf' || !filename) {
+    return res.status(400).json({ error: 'Upload a PDF file.' })
+  }
+  if (!file.buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+    return res.status(400).json({ error: 'This file is not a valid PDF.' })
+  }
+  try {
+    const text = await extractResumeText(file.buffer)
+    res.json(await replaceResume(req.account.email, { filename, text }))
+  } catch (error) {
+    const status = error.status === 400 ? 400 : 500
+    res.status(status).json({
+      error: status === 400 ? error.message : 'Resume could not be saved.',
+    })
+  }
 })
 
 // Static: serve the built front end
