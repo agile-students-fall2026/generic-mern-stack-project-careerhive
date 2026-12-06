@@ -34,6 +34,29 @@
     font-size: 0.875rem;
 }
 
+.profile-card p + p,
+.profile-card p + .profile-resume,
+.profile-card .profile-resume + p {
+    margin-top: 8px;
+}
+
+.profile-resume {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.profile-resume label {
+    font-weight: 700;
+}
+
+.profile-resume input:focus-visible,
+.profile-resume button:focus-visible {
+    outline: 3px solid #7b5900;
+    outline-offset: 2px;
+}
+
 .profile-card {
     margin-bottom: 12px;
     padding: 16px;

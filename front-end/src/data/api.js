@@ -17,6 +17,36 @@ export function saveProfile(profile) {
   return post('/api/profile', profile)
 }
 
+function resumeStatus(resume) {
+  if (!resume) return null
+  if (typeof resume.filename !== 'string' || resume.status !== 'active') {
+    throw new Error('Could not load resume status')
+  }
+  return { filename: resume.filename, status: resume.status, updatedAt: resume.updatedAt }
+}
+
+export async function getResume() {
+  const response = await fetch('/api/resume', { headers: { Accept: 'application/json' } })
+  if (response.status === 401 || response.status === 404) return null
+  if (!response.ok) throw new Error('Resume status could not be loaded.')
+  return resumeStatus(await response.json())
+}
+
+export async function uploadResume(file) {
+  const body = new FormData()
+  body.append('resume', file)
+  const response = await fetch('/api/resume', {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    body,
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data?.error || 'Resume could not be uploaded.')
+  const resume = resumeStatus(data)
+  if (!resume) throw new Error('Resume could not be uploaded.')
+  return resume
+}
+
 export function getApplications() {
   return request('/api/applications')
 }
