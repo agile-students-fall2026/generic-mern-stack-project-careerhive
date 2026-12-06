@@ -15,7 +15,8 @@
     
     "db:auth-check": "node scripts/check-accounts.js",
     "db:seed-discussions": "node scripts/seed-discussions.js",
-    "db:discussion-check": "node scripts/check-discussions.js"
+    "db:discussion-check": "node scripts/check-discussions.js",
+    "ai:check": "node scripts/check-ai.js"
   },
   "keywords": [],
   "author": "",
