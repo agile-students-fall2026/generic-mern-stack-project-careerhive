@@ -309,9 +309,23 @@ test('January sample deadlines agree across Home, Deadlines, Browse, and Job Det
   context.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-02T16:00:00Z') })
   const dates = selector => [...document.querySelectorAll(selector)].map(element => element.textContent)
   const expected = ['Jan 13, 2027', 'Jan 16, 2027']
+  const day = number => [...document.querySelectorAll('.home-calendar-day')]
+    .find(item => item.firstElementChild.textContent === String(number))
   await mount('/home')
   await waitFor(() => document.querySelector('.home'))
-  assert.deepEqual(dates('.home-deadline > span:first-child'), expected)
+  await click(button('Next'))
+  await waitFor(() => document.querySelector('.home-calendar-nav h3').textContent === 'January 2027')
+  assert.match(day(13).getAttribute('aria-label'), /January 13, 2027, 1 deadline/)
+  assert.match(day(16).getAttribute('aria-label'), /January 16, 2027, 1 deadline/)
+  await click(day(13))
+  assert.match(document.querySelector('.home-deadline').textContent, /Software Engineering Intern/)
+  await click(button('Next'))
+  assert.equal(document.querySelector('.home-deadline'), null)
+  await click(button('Previous'))
+  await click(day(16))
+  assert.match(document.querySelector('.home-deadline').textContent, /Data Analyst Intern/)
+  await click(button('Previous'))
+  assert.equal(document.querySelector('.home-deadline'), null)
 
   await navigate('/deadlines')
   await waitFor(() => button('This month'))
@@ -943,9 +957,22 @@ for (const { route, selector } of [
     dom.window.confirm = () => true
 
     try {
-      await mount(route)
-
-      if (route === '/deadlines') {
+      if (route === '/home') {
+        const now = new Date()
+        const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0))
+        const target = now.getUTCDate() === last.getUTCDate()
+          ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+          : last
+        savedJob.deadline = target.toISOString().slice(0, 10)
+        await mount(route)
+        await waitFor(() => Boolean(button('Next')))
+        if (target.getUTCMonth() !== now.getUTCMonth()) await click(button('Next'))
+        const day = [...document.querySelectorAll('.home-calendar-day')]
+          .find(item => item.firstElementChild.textContent === String(target.getUTCDate()))
+        await click(day)
+      } else {
+        savedJob.deadline = '2099-12-31'
+        await mount(route)
         await waitFor(() => Boolean(button('All')))
         await click(button('All'))
       }

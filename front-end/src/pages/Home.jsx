@@ -101,8 +101,8 @@ function Home() {
             <div className="home-calendar">
                 <div className="home-calendar-nav">
                     <div className="home-calendar-move">
-                        <button type="button" onClick={() => setMonth(shiftMonth(month, -1))}>Previous</button>
-                        <button type="button" onClick={() => setMonth(shiftMonth(month, 1))}>Next</button>
+                        <button type="button" onClick={() => { setMonth(shiftMonth(month, -1)); setSelectedDay(null) }}>Previous</button>
+                        <button type="button" onClick={() => { setMonth(shiftMonth(month, 1)); setSelectedDay(null) }}>Next</button>
                     </div>
                     <h3>{monthTitle(month)}</h3>
                     <button type="button" onClick={() => { setMonth(monthStart(today)); setSelectedDay(null) }}>This month</button>

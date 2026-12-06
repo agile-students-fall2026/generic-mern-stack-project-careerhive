@@ -157,7 +157,7 @@
 }
 
 .home-calendar-nav {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     margin-bottom: 12px;
 }
 
@@ -167,8 +167,10 @@
 
 .home-calendar-nav h3 {
     margin: 0;
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 9rem;
     font-size: 1rem;
+    text-align: center;
     white-space: nowrap;
 }
 
@@ -219,6 +221,12 @@
 
 .home-calendar-day[aria-pressed="true"] {
     outline: 2px solid #202328;
+}
+
+.home-calendar-nav button:focus-visible,
+.home-calendar-day:focus-visible {
+    outline: 3px solid #7b5900;
+    outline-offset: 2px;
 }
 
 .home-calendar-count {
