@@ -21,7 +21,7 @@ function publicProfile(doc) {
 }
 
 export async function storeProfile(accountEmail, profile) {
-    if (mongoose.connection.readyState !== 1) return profile
+    if (mongoose.connection.readyState !== 1) throw new Error('Database is not connected')
     const saved = await Profile.findOneAndUpdate(
         { accountEmail },
         { ...profile, accountEmail },
