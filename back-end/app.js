@@ -298,13 +298,26 @@ app.post('/api/applications', express.json(), async (req, res) => {
 app.post('/api/applications/:id', express.json(), handleApplicationUpdate)
 app.patch('/api/applications/:id', express.json(), handleApplicationUpdate)
 
-function handleApplicationUpdate(req, res) {
+async function handleApplicationUpdate(req, res) {
 
   res.set('Cache-Control', 'no-store')
 
-  const application = applications.find(
-    item => item.id === req.params.id
-  )
+  if (!req.account) {
+    return res.status(401).json({ error: 'Please sign in to update your tracker.' })
+  }
+
+  if (!databaseReady()) return trackerUnavailable(res)
+
+  let application
+
+  try {
+    application = await Application.findOne({
+      id: req.params.id,
+      ownerEmail: req.account.email,
+    })
+  } catch {
+    return trackerUnavailable(res)
+  }
 
   if (!application) {
     return res.status(404).json({ error: 'Application not found' })
@@ -327,7 +340,7 @@ function handleApplicationUpdate(req, res) {
     (!hasStage && !hasNote) ||
     Object.keys(change).some(key => !['stage', 'note'].includes(key)) ||
     (hasStage && !applicationStages.has(change.stage)) ||
-    (hasNote && typeof change.note !== 'string')
+    (hasNote && (typeof change.note !== 'string' || change.note.length > 1000))
   ) {
     return res.status(400).json({ error: 'Invalid application update' })
   }
@@ -336,7 +349,7 @@ function handleApplicationUpdate(req, res) {
   const noteChanged = hasNote && change.note !== application.note
 
   if (!stageChanged && !noteChanged) {
-    return res.json(application)
+    return res.json(publicApplication(application))
   }
 
   const at = new Date().toISOString()
@@ -352,7 +365,13 @@ function handleApplicationUpdate(req, res) {
 
   application.updatedAt = at
 
-  return res.json(application)
+  try {
+    await application.save()
+  } catch {
+    return trackerUnavailable(res)
+  }
+
+  return res.json(publicApplication(application))
 }
 
 
