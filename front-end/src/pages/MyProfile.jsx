@@ -1,7 +1,32 @@
 import { useEffect, useState } from 'react'
-import { getResume, uploadResume } from '../data/api.js'
+import { cancelResumeReview, getResume, getResumeReview, startResumeReview, uploadResume } from '../data/api.js'
 import { useAppState } from '../data/useAppState.js'
 import './MyProfile.css'
+
+const reviewFields = [
+    ['degree', 'Degree'],
+    ['major', 'Major'],
+    ['school', 'School'],
+    ['graduationDate', 'Graduation date'],
+    ['workAuthorization', 'Work authorization'],
+]
+
+function suggested(field, current) {
+    if (!field || field.status === 'unknown' || field.value === '') return current
+    return field.value
+}
+
+function reviewDraft(review, profile) {
+    const skills = review.skills.filter(skill => skill.value).map(skill => skill.value)
+    return {
+        degree: suggested(review.degree, profile.degree),
+        major: suggested(review.major, profile.major),
+        school: suggested(review.school, profile.school),
+        graduationDate: suggested(review.graduationDate, profile.graduationDate),
+        workAuthorization: suggested(review.workAuthorization, profile.workAuthorization),
+        skills: (skills.length ? skills : profile.skills).join(', '),
+    }
+}
 
 function MyProfile() {
     const appState = useAppState()
@@ -9,13 +34,21 @@ function MyProfile() {
     const [resume, setResume] = useState(null)
     const [file, setFile] = useState(null)
     const [uploading, setUploading] = useState(false)
+    const [reviewing, setReviewing] = useState(false)
+    const [review, setReview] = useState(null)
+    const [edits, setEdits] = useState(null)
     const [notice, setNotice] = useState('')
     const [uploadError, setUploadError] = useState('')
+    const draft = edits || (review && profile ? reviewDraft(review, profile) : null)
 
     useEffect(() => {
         let active = true
         getResume().then(
             (saved) => { if (active) setResume(saved) },
+            (error) => { if (active) setUploadError(error.message) }
+        )
+        getResumeReview().then(
+            (saved) => { if (active) setReview(saved) },
             (error) => { if (active) setUploadError(error.message) }
         )
         return () => { active = false }
@@ -30,6 +63,8 @@ function MyProfile() {
         try {
             const saved = await uploadResume(file)
             setResume(saved)
+            setReview(null)
+            setEdits(null)
             setNotice('Resume uploaded.')
             setFile(null)
             event.target.reset()
@@ -37,6 +72,57 @@ function MyProfile() {
             setUploadError(error.message)
         } finally {
             setUploading(false)
+        }
+    }
+
+    async function onReview() {
+        setReviewing(true)
+        setNotice('')
+        setUploadError('')
+        try {
+            setReview(await startResumeReview())
+            setEdits(null)
+        } catch (error) {
+            setUploadError(error.message)
+        } finally {
+            setReviewing(false)
+        }
+    }
+
+    async function onConfirm(event) {
+        event.preventDefault()
+        setNotice('')
+        setUploadError('')
+        try {
+            await appState.saveProfile({
+                ...profile,
+                degree: draft.degree,
+                major: draft.major,
+                school: draft.school,
+                graduationDate: draft.graduationDate,
+                workAuthorization: draft.workAuthorization,
+                skills: draft.skills.split(',').map(skill => skill.trim()).filter(Boolean),
+                resumeReview: {
+                    profileRevision: review.profileRevision,
+                    resumeUpdatedAt: review.resumeUpdatedAt,
+                },
+            })
+            setReview(null)
+            setEdits(null)
+            setNotice('Profile updated from your resume review.')
+        } catch (error) {
+            setUploadError(error.message)
+        }
+    }
+
+    async function onCancelReview() {
+        setUploadError('')
+        try {
+            await cancelResumeReview()
+            setReview(null)
+            setEdits(null)
+        } catch (error) {
+            setUploadError(error.message)
         }
     }
 
@@ -116,6 +202,39 @@ function MyProfile() {
                     />
                     <button className="ui-button" type="submit" disabled={!file || uploading}>Upload resume</button>
                 </form>
+                {resume ? <button className="ui-button" type="button" onClick={onReview} disabled={reviewing || uploading}>Review resume fields</button> : null}
+                {reviewing ? <p role="status">Reviewing resume…</p> : null}
+                {draft && review ? (
+                    <form className="profile-resume" onSubmit={onConfirm}>
+                        <p>Check these fields before saving. Unknown items stay as they are until you edit them.</p>
+                        {reviewFields.map(([name, label]) => (
+                            <label key={name} htmlFor={'review-' + name}>
+                                {label}
+                                <input
+                                    id={'review-' + name}
+                                    value={draft[name]}
+                                    onChange={(event) => setEdits({ ...draft, [name]: event.target.value })}
+                                />
+                                <span>{review[name].status}{review[name].evidence ? ': ' + review[name].evidence : ''}</span>
+                            </label>
+                        ))}
+                        <label htmlFor="review-skills">
+                            Skills
+                            <input
+                                id="review-skills"
+                                value={draft.skills}
+                                onChange={(event) => setEdits({ ...draft, skills: event.target.value })}
+                            />
+                        </label>
+                        <ul>
+                            {review.skills.map((skill, index) => (
+                                <li key={skill.value + index}>{skill.status}{skill.evidence ? ': ' + skill.evidence : ''}</li>
+                            ))}
+                        </ul>
+                        <button className="ui-button" type="submit">Save reviewed profile</button>
+                        <button className="ui-button" type="button" onClick={onCancelReview}>Cancel review</button>
+                    </form>
+                ) : null}
                 {uploading ? <p role="status">Uploading resume…</p> : null}
                 {notice ? <p role="status">{notice}</p> : null}
                 {uploadError ? <p role="alert">{uploadError}</p> : null}

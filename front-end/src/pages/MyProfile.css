@@ -48,7 +48,17 @@
 }
 
 .profile-resume label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
     font-weight: 700;
+}
+
+.profile-resume label span,
+.profile-resume li {
+    color: #555b64;
+    font-size: 0.875rem;
+    font-weight: 400;
 }
 
 .profile-resume input:focus-visible,

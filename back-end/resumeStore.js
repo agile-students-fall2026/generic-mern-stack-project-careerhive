@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import Resume from './models/Resume.js'
+import { discardResumeReview } from './resumeReviewStore.js'
 
 function publicResume(doc) {
     const plain = typeof doc.toObject === 'function' ? doc.toObject() : doc
@@ -17,6 +18,11 @@ export async function loadResume(ownerEmail) {
     return doc ? publicResume(doc) : null
 }
 
+export async function loadResumeText(ownerEmail) {
+    if (!ownerEmail) return null
+    return Resume.findOne({ ownerEmail }).select('id text updatedAt').lean()
+}
+
 export async function replaceResume(ownerEmail, { filename, text }) {
     const existing = await Resume.findOne({ ownerEmail }).select('id')
     const saved = await Resume.findOneAndUpdate(
@@ -31,5 +37,6 @@ export async function replaceResume(ownerEmail, { filename, text }) {
         },
         { upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true }
     )
+    await discardResumeReview(ownerEmail).catch(() => {})
     return publicResume(saved)
 }
