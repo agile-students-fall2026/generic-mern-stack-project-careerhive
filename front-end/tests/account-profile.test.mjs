@@ -8,6 +8,7 @@ import { createServer } from 'vite'
 
 import app from '../../back-end/test-support/app.js'
 import { mockJobCollection } from '../../back-end/test-support/job-catalog.js'
+import { connectProfileDatabase, disconnectProfileDatabase } from '../../back-end/test-support/profile-database.js'
 
 
 const originalFetch = globalThis.fetch
@@ -17,6 +18,7 @@ let holdSave, releaseSave, heldSaves, failLogout
 let holdAuth, releaseAuth, heldAuth, outgoingAuth
 let failProfile, database
 before(async () => {
+  await connectProfileDatabase()
   database = mockJobCollection()
   backend = app.listen(0, '127.0.0.1')
   await once(backend, 'listening')
@@ -29,7 +31,7 @@ before(async () => {
   ;({ default: App } = await vite.ssrLoadModule('/src/App.jsx'))
   ;({ default: AppState } = await vite.ssrLoadModule('/src/data/AppState.jsx'))
   ;({ useAppState } = await vite.ssrLoadModule('/src/data/useAppState.js'))
-})
+}, { timeout: 20000 })
 beforeEach(async () => {
   cookie = ''; calls = []; holdStartup = false; holdSave = false; heldSaves = 0; failLogout = false
   holdAuth = false; heldAuth = 0; outgoingAuth = []
@@ -71,6 +73,7 @@ after(async () => {
   await vite.close()
   await new Promise(resolve => backend.close(resolve))
   database.restore()
+  await disconnectProfileDatabase()
 })
 function Capture() { const next = useAppState(); useEffect(() => { state = next }, [next]); return null }
 const tick = () => new Promise(resolve => setTimeout(resolve, 10))
