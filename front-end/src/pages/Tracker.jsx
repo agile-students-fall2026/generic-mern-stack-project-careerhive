@@ -96,6 +96,7 @@ function StageSection({
   const hiddenCount =
     stageApplications.length - 2
 
+  
   return (
     <section className="tracker-stage">
       <h3>
@@ -103,8 +104,7 @@ function StageSection({
       </h3>
 
       {visibleApplications.map((application) => {
-        const job =
-          getJobForApplication(application, jobs)
+        const job = getJobForApplication(application, jobs)
 
         if (!job) {
           return null
@@ -117,35 +117,54 @@ function StageSection({
 
         return (
           <article className="tracker-card" key={application.id}>
-            <h4>{job.title}</h4>
+            <div className="tracker-card-heading">
+              {job.logoUrl && (
+                <img
+                  src={job.logoUrl}
+                  alt=""
+                  width="44"
+                  height="44"
+                  loading="lazy"
+                />
+              )}
 
-            <p>{job.company}</p>
+              <div className="tracker-card-identity">
+                <h4>{job.title}</h4>
+                <p className="tracker-card-company">
+                  {job.company}
+                </p>
+              </div>
+            </div>
 
-            <p>
+            <p className="tracker-card-stage">
               Stage: {application.stage}
             </p>
 
-            <p>
-              Deadline: {formatDate(job.deadline)}
-            </p>
+            <dl className="tracker-card-facts">
+              <div>
+                <dt>Deadline:</dt>{' '}
+                <dd>{formatDate(job.deadline)}</dd>
+              </div>
 
-            <p>
-              Last updated:{" "}
-              {formatDate(application.updatedAt)}
-            </p>
+              <div>
+                <dt>Last updated:</dt>{' '}
+                <dd>{formatDate(application.updatedAt)}</dd>
+              </div>
 
-            <p>
-              Stage updated:{" "}
-              {latestHistory
-                ? formatDate(latestHistory.at)
-                : "None"}
-            </p>
+              <div>
+                <dt>Stage updated:</dt>{' '}
+                <dd>
+                  {latestHistory
+                    ? formatDate(latestHistory.at)
+                    : "None"}
+                </dd>
+              </div>
+            </dl>
 
             <button
+              type="button"
               className="ui-button ui-button-secondary"
-              onClick={() =>
-                onViewDetails(application.id)
-              }
+              onClick={() => onViewDetails(application.id)}
             >
               View Details
             </button>
@@ -155,10 +174,10 @@ function StageSection({
 
       {stageApplications.length > 2 && (
         <button
-          className="ui-button ui-button-secondary"
-          onClick={() =>
-            setExpanded(!expanded)
-          }
+          type="button"
+          className="ui-button ui-button-secondary tracker-expand"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
         >
           {expanded
             ? "Show less"
@@ -294,11 +313,14 @@ function Tracker({ initialStage, initialApplicationId }) {
 
   return (
     <section className="tracker">
-      <h1 tabIndex={-1}>My Tracker</h1>
+      <header className="tracker-heading">
+        <h1 tabIndex={-1}>My Tracker</h1>
+        <p>Manage and track your job applications.</p>
+      </header>
 
-      <p>
-        Total applications:{" "}
-        {applications.length}
+      <p className="tracker-total">
+        <span>Total applications:</span>{' '}
+        <strong>{applications.length}</strong>
       </p>
 
       <div className="tracker-controls">
@@ -354,8 +376,23 @@ function Tracker({ initialStage, initialApplicationId }) {
         </label>
       </div>
 
-      {!applications.some(application => selectedStage === 'All' || application.stage === selectedStage) && (
-        <p role="status">{applications.length ? 'No applications in this stage.' : 'No tracked applications yet. Save a job to get started.'}</p>
+      {!applications.some(application =>
+        selectedStage === 'All' ||
+        application.stage === selectedStage
+      ) && (
+        <div className="tracker-empty" role="status">
+          <h2>
+            {applications.length
+              ? 'No matching applications'
+              : 'No applications yet'}
+          </h2>
+
+          <p>
+            {applications.length
+              ? 'No applications in this stage.'
+              : 'No tracked applications yet. Save a job to get started.'}
+          </p>
+        </div>
       )}
 
       {stages
