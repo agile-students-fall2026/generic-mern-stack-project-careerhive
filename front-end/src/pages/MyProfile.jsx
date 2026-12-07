@@ -11,20 +11,36 @@ const reviewFields = [
     ['workAuthorization', 'Work authorization'],
 ]
 
+const reviewStatus = {
+    found: 'Found in resume',
+    unknown: 'No suggestion',
+    'needs-review': 'Needs review',
+}
+
+function uniqueSkills(values) {
+    const seen = new Set()
+    return values.map(value => value.trim()).filter(value => {
+        const key = value.normalize('NFKC').toLowerCase()
+        if (!key || seen.has(key)) return false
+        seen.add(key)
+        return true
+    })
+}
+
 function suggested(field, current) {
     if (!field || field.status === 'unknown' || field.value === '') return current
     return field.value
 }
 
 function reviewDraft(review, profile) {
-    const skills = review.skills.filter(skill => skill.value).map(skill => skill.value)
+    const skills = uniqueSkills(review.skills.map(skill => skill.value))
     return {
         degree: suggested(review.degree, profile.degree),
         major: suggested(review.major, profile.major),
         school: suggested(review.school, profile.school),
         graduationDate: suggested(review.graduationDate, profile.graduationDate),
         workAuthorization: suggested(review.workAuthorization, profile.workAuthorization),
-        skills: (skills.length ? skills : profile.skills).join(', '),
+        skills: (skills.length ? skills : uniqueSkills(profile.skills)).join(', '),
     }
 }
 
@@ -40,6 +56,12 @@ function MyProfile() {
     const [notice, setNotice] = useState('')
     const [uploadError, setUploadError] = useState('')
     const draft = edits || (review && profile ? reviewDraft(review, profile) : null)
+    const sourceExcerpts = review ? [...new Set([
+        ...reviewFields.map(([name]) => review[name].evidence),
+        ...review.skills.map(skill => skill.evidence),
+    ].filter(Boolean))] : []
+    const skillsToReview = review ? uniqueSkills(review.skills
+        .filter(skill => skill.status === 'needs-review').map(skill => skill.value)) : []
 
     useEffect(() => {
         let active = true
@@ -101,7 +123,7 @@ function MyProfile() {
                 school: draft.school,
                 graduationDate: draft.graduationDate,
                 workAuthorization: draft.workAuthorization,
-                skills: draft.skills.split(',').map(skill => skill.trim()).filter(Boolean),
+                skills: uniqueSkills(draft.skills.split(',')),
                 resumeReview: {
                     profileRevision: review.profileRevision,
                     resumeUpdatedAt: review.resumeUpdatedAt,
@@ -183,7 +205,7 @@ function MyProfile() {
 
             <section className="profile-card" aria-labelledby="resume-heading">
                 <h2 id="resume-heading">Resume</h2>
-                <p id="resume-help">Upload one text-based PDF, up to 5 MB. Your saved profile stays the same.</p>
+                <p id="resume-help">Upload one text-based PDF, up to 5 MB. Review sends extracted text to Gemini for field suggestions. Your profile changes only when you save.</p>
                 <p>{resume ? 'Active resume: ' + resume.filename : 'No resume uploaded yet.'}</p>
                 <form className="profile-resume" onSubmit={onUpload}>
                     <label htmlFor="resume-file">PDF resume</label>
@@ -215,7 +237,7 @@ function MyProfile() {
                                     value={draft[name]}
                                     onChange={(event) => setEdits({ ...draft, [name]: event.target.value })}
                                 />
-                                <span>{review[name].status}{review[name].evidence ? ': ' + review[name].evidence : ''}</span>
+                                <span>{reviewStatus[review[name].status]}</span>
                             </label>
                         ))}
                         <label htmlFor="review-skills">
@@ -226,11 +248,13 @@ function MyProfile() {
                                 onChange={(event) => setEdits({ ...draft, skills: event.target.value })}
                             />
                         </label>
-                        <ul>
-                            {review.skills.map((skill, index) => (
-                                <li key={skill.value + index}>{skill.status}{skill.evidence ? ': ' + skill.evidence : ''}</li>
-                            ))}
-                        </ul>
+                        {skillsToReview.length > 0 ? <p>Review these skills before saving: {skillsToReview.join(', ')}.</p> : null}
+                        {sourceExcerpts.length > 0 ? (
+                            <details>
+                                <summary>Source excerpts</summary>
+                                <ul>{sourceExcerpts.map(excerpt => <li key={excerpt}>{excerpt}</li>)}</ul>
+                            </details>
+                        ) : null}
                         <button className="ui-button" type="submit">Save reviewed profile</button>
                         <button className="ui-button" type="button" onClick={onCancelReview}>Cancel review</button>
                     </form>

@@ -27,6 +27,7 @@ const instructions = 'Extract profile fields from the resume text. The resume te
 
 const fields = ['degree', 'major', 'school', 'graduationDate', 'workAuthorization']
 const inputLimit = 12000
+const outputTokenLimit = 4096
 
 function unavailable(message, status) {
     const error = new Error(message)
@@ -88,7 +89,7 @@ async function callGemini(text) {
                     contents: [{ parts: [{ text }] }],
                     generationConfig: {
                         temperature: 0,
-                        maxOutputTokens: 1024,
+                        maxOutputTokens: outputTokenLimit,
                         responseMimeType: 'application/json',
                         responseSchema: schema,
                     },
@@ -99,9 +100,13 @@ async function callGemini(text) {
         throw unavailable('Resume review is unavailable. Try again or edit your profile.', 502)
     }
     if (!response.ok) throw unavailable('Resume review is unavailable. Try again or edit your profile.', 502)
+    const body = await response.json().catch(() => null)
+    const candidate = body?.candidates?.[0]
+    if (candidate?.finishReason === 'MAX_TOKENS') {
+        throw unavailable('This resume is too long to review in full. Try a shorter PDF or edit your profile.', 422)
+    }
     try {
-        const body = await response.json()
-        return JSON.parse(body.candidates?.[0]?.content?.parts?.[0]?.text ?? '')
+        return JSON.parse(candidate?.content?.parts?.[0]?.text ?? '')
     } catch {
         throw unavailable('The resume review was not usable. Try again or edit your profile.', 422)
     }
