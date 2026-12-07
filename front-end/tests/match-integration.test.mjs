@@ -136,8 +136,8 @@ function serve(url, options = {}) {
   if (path === '/api/jobs') return Promise.resolve(response(jobs))
   if (path.startsWith('/api/jobs/')) return Promise.resolve(response(jobs.find(job => path === `/api/jobs/${job.id}`) ?? null))
   if (path.startsWith('/api/matches/')) {
-    const saved = options.body ? JSON.parse(options.body).profile : profile
-    const request = { jobId: decodeURIComponent(path.slice('/api/matches/'.length)), profile: saved, options }
+    const identity = JSON.parse(options.body).profile
+    const request = { jobId: decodeURIComponent(path.slice('/api/matches/'.length)), profile: { ...profileStore, ...identity }, options }
     requests.push(request)
     return matchHandler(request)
   }
@@ -564,6 +564,30 @@ test('match starts loading and a network failure is retryable without leaving a 
   await waitFor(() => Boolean(button('See full analysis')))
   assert.equal(requests[1].options.method, 'POST')
   assert.equal(requests[1].profile.id, profile.id)
+})
+
+test('opening Browse and Job Details only reads matches and an explicit action generates one', async () => {
+  let generated = false
+  matchHandler = request => {
+    const body = JSON.parse(request.options.body)
+    assert.deepEqual(body.profile, { id: profile.id, revision: profile.revision })
+    if (body.generate) generated = true
+    return Promise.resolve(generated && request.jobId === jobs[0].id
+      ? response(match(request.jobId, request.profile, { score: 67 }))
+      : response({ code: 'MATCH_NOT_GENERATED' }, 404))
+  }
+  await mount('/jobs')
+  await waitFor(() => contains('Match not available'))
+  await navigate(detailRoute(0))
+  await waitFor(() => Boolean(button('See full analysis')))
+  assert.equal(generated, false)
+  await click(button('See full analysis'))
+  await waitFor(() => document.querySelector('dialog')?.textContent.includes('67% match'))
+  assert.equal(requests.filter(request => JSON.parse(request.options.body).generate).length, 1)
+  await click(document.querySelector('[aria-label="Close match analysis"]'))
+  await navigate('/jobs')
+  await waitFor(() => contains('67% match'))
+  assert.equal(requests.filter(request => JSON.parse(request.options.body).generate).length, 1)
 })
 
 test('switching jobs aborts the previous match and hides its score until the new result arrives', async () => {

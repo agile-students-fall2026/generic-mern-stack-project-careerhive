@@ -15,6 +15,7 @@ import { extractResumeText, resumeFilename } from './resumeText.js'
 import { loadResume, loadResumeText, replaceResume } from './resumeStore.js'
 import { parseResumeText } from './resumeParse.js'
 import { discardResumeReview, loadResumeReview, reviewIsCurrent, sameTime, saveResumeReview } from './resumeReviewStore.js'
+import { analysisInput, generateAnalysis, readAnalysis } from './jobAnalysis.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -458,14 +459,21 @@ app.use(express.json())
 
 app.use('/api/matches', async (req, res) => {
   let saved
+  const generate = req.body?.generate
+  const demo = (process.env.NODE_ENV !== 'production' && process.env.MATCH_DEMO_MODE === '1')
+    || (req.app.locals.matchDemo && generate === undefined)
+  const live = req.method === 'POST' && !demo
   if (req.method === 'POST') {
     const requested = req.body?.profile
-    const incomplete = { error: 'A complete saved demo profile is required' }
+    const incomplete = { error: live ? 'A complete saved profile is required' : 'A complete saved demo profile is required' }
+    if (generate !== undefined && typeof generate !== 'boolean') {
+      return res.status(400).json({ error: 'Invalid match request' })
+    }
     if (!req.account || requested?.id !== req.account.profileId ||
       !Number.isInteger(requested.revision) || requested.revision < 1) {
       return res.status(400).json(incomplete)
     }
-    const starter = getStarterDemoProfile(req.account)
+    const starter = live ? null : getStarterDemoProfile(req.account)
     const unavailable = { error: 'Saved profile unavailable. Try again.' }
     if (!starter && mongoose.connection.readyState !== 1) {
       return res.status(503).json(unavailable)
@@ -491,11 +499,38 @@ app.use('/api/matches', async (req, res) => {
   } catch {
     return res.status(400).json({ error: 'Invalid job identifier' })
   }
+  const projection = live ? 'title requirements match -_id' : 'match -_id'
   let job
   try {
-    job = await Job.findOne({ id: jobId }, 'match -_id').lean()
+    job = await Job.findOne({ id: jobId }, projection).lean()
   } catch {
     return catalogUnavailable(res)
+  }
+  if (live) {
+    const input = job && analysisInput(req.account.id, saved, jobId, job)
+    if (!input) return res.status(404).json({ error: 'Match not found' })
+    try {
+      const result = await readAnalysis(input)
+      if (result) return res.json(result)
+      if (generate) {
+        const stillCurrent = async () => {
+          const [latestProfile, latestJob] = await Promise.all([
+            loadStoredProfile(req.account.email),
+            Job.findOne({ id: jobId }, projection).lean(),
+          ])
+          return latestProfile && latestJob
+            && analysisInput(req.account.id, latestProfile, jobId, latestJob)?.id === input.id
+        }
+        return res.json(await generateAnalysis(input, stillCurrent, req.app.locals.generateJobAnalysis))
+      }
+      return res.status(404).json({
+        code: 'MATCH_NOT_GENERATED', error: 'Generate an analysis to see how your skills match this job.',
+      })
+    } catch (error) {
+      return res.status(error.status ?? 503).json({
+        error: error.status ? error.message : 'Match analysis is unavailable. Try again.',
+      })
+    }
   }
   const match = job?.match
   const criteria = Object.entries(match?.skillWeights ?? {})
@@ -505,6 +540,7 @@ app.use('/api/matches', async (req, res) => {
   const skills = new Set(saved.skills.map(skill => skill.trim().toLowerCase()))
   const present = criteria.filter(([skill]) => skills.has(skill.toLowerCase()))
   res.json({
+    source: 'demo',
     jobId,
     profileId: saved.id,
     profileRevision: saved.revision,

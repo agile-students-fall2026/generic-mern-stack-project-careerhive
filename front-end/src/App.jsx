@@ -20,6 +20,15 @@ import Home from './pages/Home.jsx'
 import Deadlines from './pages/Deadlines.jsx'
 import Discussion from './pages/Discussion.jsx'
 
+function JobDetailsRoute({ jobId, appState, ...props }) {
+  const match = useJobMatch(jobId, appState)
+  const ready = appState.status === 'ready'
+  return <JobDetails {...props}
+    matchResource={match.resource}
+    onMatchRetry={ready ? match.retry : undefined}
+    onMatchGenerate={ready ? match.generate : undefined}
+  />
+}
 
 function App() {
   const [hash, setHash] = useState(() => window.location.hash)
@@ -34,7 +43,6 @@ function App() {
   const [browseSort, setBrowseSort] = useState('best-match')
   const route = parseJobRoute(hash)
   const discussionMatch = path.match(/^\/jobs\/([^/]+)\/discussion$/)
-  const match = useJobMatch(route.kind === 'details' ? route.id : null, appState)
   const requestKey = `${route.kind}:${route.id ?? ''}`
   const resource = resources[route.kind]
   const current = resource?.key === requestKey ? resource : { status: 'loading', data: null }
@@ -177,15 +185,13 @@ function App() {
           filters={browseFilters} onFiltersChange={setBrowseFilters} profile={appState.profile} matches={browseMatches}
           query={browseQuery} onQueryChange={setBrowseQuery} sort={browseSort} onSortChange={setBrowseSort} />
       ) : route.kind === 'details' ? (
-        <JobDetails key={route.id} job={current.data} status={current.status} onRetry={retry}
+        <JobDetailsRoute key={route.id} jobId={route.id} appState={appState} job={current.data} status={current.status} onRetry={retry}
           application={appState.applications.find((application) => application.jobId === route.id)}
           onSaveToTracker={
             appState.status === 'ready' && current.status === 'ready'
               ? saveCurrentJobToTracker
               : undefined
           }
-          matchResource={match.resource}
-          onMatchRetry={appState.status === 'ready' ? match.retry : undefined}
           onCompleteProfile={() => { window.location.hash = '#/profile/edit' }}
           recentPosts={appState.posts.filter((post) => post.jobId === route.id).slice(0, 2)}
           onOpenDiscussion={() => { window.location.hash = `#/jobs/${route.id}/discussion` }} />
