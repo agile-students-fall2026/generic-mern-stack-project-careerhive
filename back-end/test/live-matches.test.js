@@ -54,6 +54,37 @@ describe('live job analysis', () => {
     expect(response.body.code).to.equal('MATCH_NOT_GENERATED')
   })
 
+  it('keeps a regular account on its personal analysis when local demo mode is enabled', async () => {
+    const demoMode = process.env.MATCH_DEMO_MODE
+    process.env.MATCH_DEMO_MODE = '1'
+    const path = '/api/matches/brightspace-software-intern'
+    const listing = structuredClone(catalog.catalog[0])
+    const savedProfile = (await agent.get('/api/profile')).body
+    let calls = 0
+    app.locals.generateJobAnalysis = async () => {
+      calls++
+      return { fit: [] }
+    }
+    try {
+      const missing = await agent.post(path).send({ profile, generate: false })
+      expect(missing).to.have.status(404)
+      expect(missing.body.code).to.equal('MATCH_NOT_GENERATED')
+      expect(calls).to.equal(0)
+
+      const generated = await agent.post(path).send({ profile, generate: true })
+      expect(generated).to.have.status(200)
+      expect(generated.body).to.include({ profileId: profile.id, profileRevision: profile.revision, score: 67 })
+      const cached = await agent.post(path).send({ profile, generate: false })
+      expect(cached.body).to.deep.equal(generated.body)
+      expect(calls).to.equal(1)
+      expect(catalog.catalog[0]).to.deep.equal(listing)
+      expect((await agent.get('/api/profile')).body).to.deep.equal(savedProfile)
+    } finally {
+      if (demoMode === undefined) delete process.env.MATCH_DEMO_MODE
+      else process.env.MATCH_DEMO_MODE = demoMode
+    }
+  })
+
   it('generates one grounded result and reuses it for concurrent requests and future reads', async () => {
     let calls = 0
     app.locals.generateJobAnalysis = async ({ evidence }) => {
