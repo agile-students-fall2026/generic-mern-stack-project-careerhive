@@ -429,6 +429,37 @@ test('overlapping auth requests stay ordered and a later failed login preserves 
 })
 
 
+test('signing back in restores tracked jobs and their Home calendar deadlines', async () => {
+  const job = database.catalog.find(job => job.id === 'hathaway-data-intern')
+  const originalDeadline = job.deadline
+  job.deadline = new Date().toISOString().slice(0, 10)
+  try {
+    await mount()
+    await waitFor(() => state.status === 'ready')
+    await act(async () => {
+      await state.signUp({
+        name: 'Calendar Sign In',
+        email: 'calendar-sign-in@example.test',
+        password: 'demo-password',
+      })
+    })
+    await act(async () => { await state.addApplication(job.id, 'Interview') })
+    const [saved] = state.applications
+    await act(async () => { await state.resetAll() })
+    assert.deepEqual(state.applications, [])
+
+    await act(async () => { await state.logIn('calendar-sign-in@example.test', 'demo-password') })
+    assert.deepEqual(state.applications, [saved])
+    await navigate('/home')
+    const calendarDay = '.home-calendar button[aria-label$=", 1 deadline, today"]'
+    await waitFor(() => Boolean(document.querySelector(calendarDay)))
+    await act(async () => document.querySelector(calendarDay).click())
+    assert.match(document.querySelector('.home-deadlines').textContent, /Data Analyst Intern.*Interview/)
+  } finally {
+    job.deadline = originalDeadline
+  }
+})
+
 test('account switching clears applications and rejects stale writes', async () => {
   await mount()
   await waitFor(() => state.status === 'ready')
