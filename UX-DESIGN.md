@@ -230,6 +230,8 @@ Close, Got It and Escape return to the underlying job; backdrop clicks leave ana
 
 **Sprint 3 job analysis (#180):** Home and Browse display percentages from saved analyses. Browse keeps unscored jobs visible after scored jobs in Best Match order. **See full analysis** generates a missing result for the selected job. Reopening it with the same saved profile and job inputs reuses that result. The score measures coverage of the job’s configured skills. The dialog shows AI-assisted evidence and the listing requirements.
 
+**Match scores across screens (#163):** Browse clears previous percentages while checking saved results again. An unscored listing shows “Match not available,” and a failed lookup shows “Could not load match.” Home distinguishes a failed recommendations load from an empty list. Incomplete profiles can open Edit Profile from Home or Browse.
+
 **November 4 integrated implementation (#78/#50):** The ordinary App now requests deterministic match data for the selected job and shared saved profile. Save refreshes the profile revision; Cancel discards only the draft. Loading/error/incomplete states replace old match content, and stale job/profile/retry responses are ignored. The Brightspace fixture weights generate a mock score and skill explanations; missing fixtures show an error state. This is not live AI or a personalized Browse ranking engine. The Menu uses a native modal and Log Out restores the original shared session and Browse controls. No drawing/export or live Figma change is included; the prototype's pending-refresh status above still applies.
 
 <img src="./ux-design/wireframes-13-job-details-ai-match.drawio.png" alt="AI Match Analysis wireframe" width="300">

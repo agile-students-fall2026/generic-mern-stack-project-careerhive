@@ -42,6 +42,7 @@ export default function BrowseJobs({
   const controlId = useId()
   const [filtersOpen, setFiltersOpen] = useState(false)
   const scoreFor = job => matches?.get(job.id)?.data?.score
+  const incompleteProfile = matches && [...matches.values()].some(match => match.status === 'incomplete-profile')
   const visibleJobs = sortJobs(searchJobs(filterJobs(jobs, filters), query), sort, scoreFor)
   const chips = filters.jobTypes.map((value) => ({
     key: `type-${value}`, label: JOB_TYPES.find((type) => type.value === value)?.label ?? value,
@@ -136,10 +137,16 @@ export default function BrowseJobs({
         </div>
       ) : (
         <>
-          {profile && <p>Recommended from your saved skills: {profile.skills.join(', ')}</p>}
+          {incompleteProfile ? (
+            <p><a href="#/profile/edit">Complete your profile</a> to see match scores.</p>
+          ) : profile && <p>Recommended from your saved skills: {profile.skills.join(', ')}</p>}
           <ul className="job-list">
-            {visibleJobs.map((job) => <JobCard key={job.id} job={job} getJobHref={getJobHref}
-              matchLabel={matches === null ? 'Loading match…' : formatMatchScore(scoreFor(job))} />)}
+            {visibleJobs.map((job) => {
+              const match = matches?.get(job.id)
+              const matchLabel = matches === null ? 'Loading match…'
+                : match?.status === 'error' ? 'Could not load match' : formatMatchScore(scoreFor(job))
+              return <JobCard key={job.id} job={job} getJobHref={getJobHref} matchLabel={matchLabel} />
+            })}
           </ul>
         </>
       )}

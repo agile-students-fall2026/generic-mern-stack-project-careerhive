@@ -30,6 +30,11 @@ function JobDetailsRoute({ jobId, appState, ...props }) {
   />
 }
 
+function BrowseRoute({ jobs, status, appState, ...props }) {
+  const matches = useJobMatches(status === 'ready' ? jobs : null, appState)
+  return <BrowseJobs {...props} jobs={jobs} status={status} profile={appState.profile} matches={matches} />
+}
+
 function App() {
   const [hash, setHash] = useState(() => window.location.hash)
   const [attempt, setAttempt] = useState(0)
@@ -47,7 +52,6 @@ function App() {
   const resource = resources[route.kind]
   const current = resource?.key === requestKey ? resource : { status: 'loading', data: null }
   const browseLoaded = route.kind === 'browse' && current.status === 'ready'
-  const browseMatches = useJobMatches(browseLoaded ? current.data : null, appState)
 
   useEffect(() => {
     function updateRoute() {
@@ -181,8 +185,8 @@ function App() {
       ) : discussionMatch ? (
         <Discussion key={discussionMatch[1]} jobId={discussionMatch[1]} />
       ) : route.kind === 'browse' ? (
-        <BrowseJobs jobs={current.data ?? []} status={current.status} onRetry={retry} getJobHref={getJobHref}
-          filters={browseFilters} onFiltersChange={setBrowseFilters} profile={appState.profile} matches={browseMatches}
+        <BrowseRoute jobs={current.data ?? []} status={current.status} appState={appState} onRetry={retry} getJobHref={getJobHref}
+          filters={browseFilters} onFiltersChange={setBrowseFilters}
           query={browseQuery} onQueryChange={setBrowseQuery} sort={browseSort} onSortChange={setBrowseSort} />
       ) : route.kind === 'details' ? (
         <JobDetailsRoute key={route.id} jobId={route.id} appState={appState} job={current.data} status={current.status} onRetry={retry}

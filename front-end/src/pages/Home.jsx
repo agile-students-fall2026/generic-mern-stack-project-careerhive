@@ -27,8 +27,10 @@ function Home() {
     const [jobsStatus, setJobsStatus] = useState('loading')
     const [selectedId, setSelectedId] = useState('')
     const matches = useJobMatches(jobsStatus === 'ready' ? jobs : null, appState ?? {})
+    const matchResources = matches ? [...matches.values()] : []
     const matchStatus = !matches ? 'loading'
-        : [...matches.values()].some(resource => resource.status === 'incomplete-profile') ? 'incomplete' : 'ready'
+        : matchResources.some(resource => resource.status === 'incomplete-profile') ? 'incomplete' : 'ready'
+    const matchFailed = matchResources.some(resource => resource.status === 'error')
     const recommendations = matchStatus === 'ready' ? jobs.flatMap(job => {
         const resource = matches.get(job.id)
         return resource?.status === 'ready' && resource.data.jobId === job.id ? [{ job, resource }] : []
@@ -168,7 +170,9 @@ function Home() {
                     <a href="#/profile/edit"> Complete profile</a>
                 </p>
             ) : null}
-            {matchStatus === 'ready' && recommendations.length === 0 ? <p>No recommendations yet.</p> : null}
+            {matchStatus === 'ready' && recommendations.length === 0 ? (
+                <p role="status">{matchFailed ? 'Could not load recommendations. Refresh to try again.' : 'No recommendations yet.'}</p>
+            ) : null}
             {matchStatus === 'ready' && recommendations.length > 0 ? (
                 <ul className="home-recommendations">
                     {recommendations.map((item) => (
