@@ -1,4 +1,6 @@
 import { use, expect } from 'chai'
+import assert from 'node:assert/strict'
+import { mock } from 'node:test'
 import { default as chaiHttp, request } from 'chai-http'
 import mongoose from 'mongoose'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
@@ -203,5 +205,30 @@ describe('resume review grounding', () => {
         expect(review.major.value).to.equal('Computer Science')
         expect(review.school).to.deep.equal({ value: '', evidence: '', status: 'needs-review' })
         setResumeProvider()
+    })
+})
+
+describe('Gemini resume responses', () => {
+    it('rejects a review that hits the output limit even if the returned JSON parses', async () => {
+        const previousKey = process.env.GEMINI_API_KEY
+        process.env.GEMINI_API_KEY = 'synthetic-test-key'
+        const transport = mock.method(globalThis, 'fetch', async () => Response.json({
+            candidates: [{
+                finishReason: 'MAX_TOKENS',
+                content: { parts: [{ text: JSON.stringify(groundedReview()) }] },
+            }],
+        }))
+        try {
+            await assert.rejects(() => parseResumeText(resumeText), {
+                status: 422, message: /too long to review in full/i,
+            })
+            expect(transport.mock.callCount()).to.equal(1)
+            const [, options] = transport.mock.calls[0].arguments
+            expect(JSON.parse(options.body).generationConfig.maxOutputTokens).to.equal(4096)
+        } finally {
+            transport.mock.restore()
+            if (previousKey === undefined) delete process.env.GEMINI_API_KEY
+            else process.env.GEMINI_API_KEY = previousKey
+        }
     })
 })
