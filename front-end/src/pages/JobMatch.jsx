@@ -2,17 +2,23 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { formatMatchScore } from '../jobs/formatters.js'
 import './JobMatch.css'
 
-export default function JobMatch({ job, resource, onRetry, onCompleteProfile }) {
+export default function JobMatch({ job, resource, onRetry, onGenerate, onCompleteProfile }) {
   // Changing jobs resets the local popup; same-job resource updates stay visible inside it.
-  return <MatchSummary key={job.id} job={job} resource={resource} onRetry={onRetry} onCompleteProfile={onCompleteProfile} />
+  return <MatchSummary key={job.id} job={job} resource={resource} onRetry={onRetry} onGenerate={onGenerate} onCompleteProfile={onCompleteProfile} />
 }
 
-function MatchSummary({ job, resource, onRetry, onCompleteProfile }) {
+function MatchSummary({ job, resource, onRetry, onGenerate, onCompleteProfile }) {
   const titleId = useId()
   const triggerRef = useRef(null)
   const summaryRef = useRef(null)
   const [isOpen, setIsOpen] = useState(false)
   const data = resource.status === 'ready' && resource.data?.jobId === job.id ? resource.data : null
+  const canGenerate = resource.status === 'not-generated' && onGenerate
+
+  function openAnalysis() {
+    setIsOpen(true)
+    if (canGenerate) onGenerate()
+  }
 
   return (
     <>
@@ -21,10 +27,10 @@ function MatchSummary({ job, resource, onRetry, onCompleteProfile }) {
           <h2 id={titleId}>AI Match</h2>
           {data && <span className="job-match">{formatMatchScore(data.score)}</span>}
         </div>
-        {data ? (
+        {data || canGenerate ? (
           <>
-            <p>{data.summary || 'A match summary is not available for this listing.'}</p>
-            <button ref={triggerRef} type="button" className="job-text-action" onClick={() => setIsOpen(true)}>See full analysis</button>
+            <p>{data ? data.summary || 'A match summary is not available for this listing.' : 'See how your saved skills match this job.'}</p>
+            <button ref={triggerRef} type="button" className="job-text-action" onClick={openAnalysis}>See full analysis</button>
           </>
         ) : <MatchState resource={resource} onRetry={onRetry} onCompleteProfile={onCompleteProfile} />}
       </section>
@@ -105,7 +111,9 @@ function MatchAnalysis({ job, resource, data, onRetry, onCompleteProfile, trigge
                   ? <ul>{data.keyQualifications.map((text, index) => <li key={index}>{text}</li>)}</ul>
                   : <p>No key qualifications listed.</p>}
               </section>
-              <p className="match-ai-notice">AI-generated summary. Check the full listing before applying.</p>
+              <p className="match-ai-notice">{data.source === 'demo'
+                ? 'Demo score based on saved skills.'
+                : 'AI-assisted analysis. Check the full listing before applying.'}</p>
             </>
           ) : <MatchState resource={resource} onRetry={onRetry} onCompleteProfile={onCompleteProfile} />}
         </div>

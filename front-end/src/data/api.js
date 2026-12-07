@@ -155,8 +155,15 @@ export async function createDiscussionPost(jobId, input) {
   return saved
 }
 
-export async function getMatch(jobId, profile, options) {
-  const match = await post('/api/matches/' + encodeURIComponent(jobId), { profile }, options)
+export async function getMatch(jobId, profile, { generate = false, signal } = {}) {
+  const { id, revision } = profile
+  let match
+  try {
+    match = await post('/api/matches/' + encodeURIComponent(jobId), { profile: { id, revision }, generate }, { signal })
+  } catch (error) {
+    if (error.status === 404 && error.code === 'MATCH_NOT_GENERATED') return null
+    throw error
+  }
   const strings = (items) => Array.isArray(items) && items.every((item) => typeof item === 'string')
   if (!match || match.jobId !== jobId || match.profileId !== profile.id || match.profileRevision !== profile.revision
     || typeof match.summary !== 'string' || (match.score !== null && (!Number.isFinite(match.score) || match.score < 0 || match.score > 100))
@@ -174,7 +181,11 @@ async function post(path, body, { signal } = {}) {
     body: JSON.stringify(body),
   })
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data?.error || 'Could not reach CareerHive. Please try again.')
+  if (!response.ok) {
+    throw Object.assign(new Error(data?.error || 'Could not reach CareerHive. Please try again.'), {
+      status: response.status, code: data?.code,
+    })
+  }
   return data
 }
 

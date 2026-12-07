@@ -7,7 +7,7 @@ import { PostItem } from './Discussion.jsx'
 
 export default function JobDetails({
   job, application, status = 'ready', onRetry, onSaveToTracker, onOpenAnalysis, onOpenDiscussion,
-  matchResource, onMatchRetry, onCompleteProfile, recentPosts = [],
+  matchResource, onMatchRetry, onMatchGenerate, onCompleteProfile, recentPosts = [],
 }) {
   // Issue #66: Save to Tracker form state
   const [showSaveForm, setShowSaveForm] = useState(false)
@@ -188,6 +188,7 @@ export default function JobDetails({
           job={job}
           resource={matchResource}
           onRetry={onMatchRetry}
+          onGenerate={onMatchGenerate}
           onCompleteProfile={onCompleteProfile}
         />
       ) : (

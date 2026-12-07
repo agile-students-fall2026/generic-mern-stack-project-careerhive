@@ -139,7 +139,7 @@ test('the native dialog shows the supplied explanation, identity, skills and AI 
   for (const text of [job.title, job.company, '72% match', ready.data.summary,
     ...ready.data.fitExplanation, ...ready.data.missingSkills, ...ready.data.keyQualifications,
     'Why it could be a good fit', 'Skills you may be missing', 'Key qualifications',
-    'AI-generated summary. Check the full listing before applying.']) {
+    'AI-assisted analysis. Check the full listing before applying.']) {
     assert.ok(dialog.textContent.includes(text), text)
   }
   assert.ok(button('Close', dialog))

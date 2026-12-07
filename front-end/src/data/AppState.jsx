@@ -235,7 +235,7 @@ function AppState(props) {
       throw new Error('Your account changed. Please try again.')
     }
 
-    return { status: 'ready', data: match }
+    return match ? { status: 'ready', data: match } : { status: 'not-generated' }
   }, [profile])
 
   const value = {

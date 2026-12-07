@@ -105,5 +105,6 @@ await configureAuth(app, {
 
 
 app.locals.discussionStore = createMemoryDiscussionStore()
+app.locals.matchDemo = true
 
 export default app
