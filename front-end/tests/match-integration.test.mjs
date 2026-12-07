@@ -108,6 +108,11 @@ function mockApplication(path, options = {}) {
 function serve(url, options = {}) {
   const path = String(url)
   if (path === '/api/roles') return Promise.resolve(response(fixture('roles')))
+  if (path === '/api/login') {
+    const { email } = JSON.parse(options.body)
+    profileStore = { ...profile, id: 'profile-second-account', email }
+    return Promise.resolve(response({ profile: profileStore }))
+  }
   if (path === '/api/logout') return Promise.resolve(response({ ok: true, profile: signedOutProfile }))
   if (path === '/api/profile') {
     if (options.method === 'POST') {
@@ -509,12 +514,18 @@ test('Home refreshes recommendations for the saved profile and ignores supersede
 
 test('Home, Browse, and Job Details show the same saved-profile score and Browse sorts by it', async () => {
   const updatedMatches = deferred()
+  const regenerated = new Set()
   matchHandler = request => {
     const updated = request.profile.skills.includes('Git')
     const score = request.jobId === jobs[0].id ? (updated ? 81 : 71)
       : request.jobId === jobs[1].id ? 75 : null
-    return (updated ? updatedMatches.promise : Promise.resolve()).then(() =>
-      response(match(request.jobId, request.profile, { score })))
+    if (JSON.parse(request.options.body).generate) regenerated.add(request.jobId)
+    return (updated ? updatedMatches.promise : Promise.resolve()).then(() => {
+      if (score === null || (updated && !regenerated.has(request.jobId))) {
+        return response({ code: 'MATCH_NOT_GENERATED' }, 404)
+      }
+      return response(match(request.jobId, request.profile, { score }))
+    })
   }
   const jobLink = `[href="#${detailRoute(0)}"]`
   const label = selector => document.querySelector(selector)?.textContent
@@ -538,6 +549,21 @@ test('Home, Browse, and Job Details show the same saved-profile score and Browse
   await act(async () => currentState.saveProfile({ ...currentState.profile, skills: [...profile.skills, 'Git'] }))
   assert.equal(label(browseScore), 'Loading match…')
   await act(async () => updatedMatches.resolve())
+  await waitFor(() => label(browseScore) === 'Match not available')
+  assert.equal(regenerated.size, 0, 'Saving a profile must not generate analyses')
+
+  await navigate(detailRoute(1))
+  await waitFor(() => Boolean(button('See full analysis')))
+  await click(button('See full analysis'))
+  await waitFor(() => document.querySelector('dialog')?.textContent.includes('75% match'))
+  await navigate('/jobs')
+  await waitFor(() => firstJob() === `#${detailRoute(1)}`)
+
+  await navigate(detailRoute(0))
+  await waitFor(() => Boolean(button('See full analysis')))
+  await click(button('See full analysis'))
+  await waitFor(() => document.querySelector('dialog')?.textContent.includes('81% match'))
+  await navigate('/jobs')
   await waitFor(() => label(browseScore) === '81% match')
   assert.equal(firstJob(), `#${detailRoute(0)}`)
   await navigate('/home')
@@ -588,6 +614,61 @@ test('opening Browse and Job Details only reads matches and an explicit action g
   await navigate('/jobs')
   await waitFor(() => contains('67% match'))
   assert.equal(requests.filter(request => JSON.parse(request.options.body).generate).length, 1)
+})
+
+test('returning to Browse hides previous scores while checking the current results', async () => {
+  const jobScore = () => document.querySelector(`.job-card[href="#${detailRoute(0)}"] .job-match`)?.textContent
+  await mount('/jobs')
+  await waitFor(() => jobScore() === '92% match')
+  await navigate(detailRoute(0))
+  await waitFor(() => Boolean(button('See full analysis')))
+
+  const current = deferred()
+  matchHandler = () => current.promise.then(() => response({ code: 'MATCH_NOT_GENERATED' }, 404))
+  await navigate('/jobs')
+  assert.equal(jobScore(), 'Loading match…')
+  await act(async () => current.resolve())
+  await waitFor(() => jobScore() === 'Match not available')
+})
+
+test('match lookup failures are distinguishable from unscored jobs', async () => {
+  matchHandler = () => Promise.resolve(response({ error: 'Match lookup unavailable' }, 503))
+  await mount('/home')
+  await waitFor(() => contains('Could not load recommendations. Refresh to try again.'))
+  assert.ok(!contains('No recommendations yet.'))
+
+  matchHandler = request => Promise.resolve(
+    request.jobId === jobs[2].id ? response(match(request.jobId, request.profile, { score: 0 }))
+      : request.jobId === jobs[1].id ? response({ error: 'Match lookup unavailable' }, 503)
+        : response({ code: 'MATCH_NOT_GENERATED' }, 404),
+  )
+  await navigate('/jobs')
+  const cards = () => [...document.querySelectorAll('.job-card')]
+  const label = index => document.querySelector(`.job-card[href="#${detailRoute(index)}"] .job-match`)?.textContent
+  await waitFor(() => label(2) === '0% match')
+  assert.equal(label(0), 'Match not available')
+  assert.equal(label(1), 'Could not load match')
+  assert.equal(cards()[0].getAttribute('href'), `#${detailRoute(2)}`)
+
+  await navigate('/home')
+  await waitFor(() => document.querySelector('.home-job-match')?.textContent === '0% match')
+  assert.ok(!contains('No recommendations yet.'))
+})
+
+test('switching accounts discards pending Browse results even when profile revisions match', async () => {
+  const previous = deferred()
+  matchHandler = request => request.profile.id === profile.id
+    ? previous.promise.then(() => response(match(request.jobId, request.profile, { score: 98 })))
+    : Promise.resolve(response(match(request.jobId, request.profile, { score: 17 })))
+  await mount('/jobs')
+  await waitFor(() => requests.some(request => request.profile.id === profile.id))
+  const oldRequests = [...requests]
+  await act(async () => currentState.logIn('second-match-account@example.test', 'synthetic-password'))
+  await waitFor(() => contains('17% match'))
+  assert.ok(oldRequests.every(request => request.options.signal.aborted))
+  await act(async () => previous.resolve())
+  assert.ok(contains('17% match'))
+  assert.ok(!contains('98% match'))
 })
 
 test('switching jobs aborts the previous match and hides its score until the new result arrives', async () => {
@@ -678,7 +759,11 @@ for (const [name, changes] of [
 
 test('an incomplete profile offers real edit navigation without requesting a match', async () => {
   profileHandler = () => Promise.resolve(response({ ...profile, skills: [] }))
-  await mount(detailRoute(0))
+  await mount('/jobs')
+  await waitFor(() => contains('Complete your profile to see match scores.'))
+  assert.ok(document.querySelector('.browse-jobs a[href="#/profile/edit"]'))
+  assert.equal(requests.length, 0)
+  await navigate(detailRoute(0))
   await waitFor(() => Boolean(button('Complete profile')))
   assert.equal(requests.length, 0)
   await click(button('Complete profile'))
