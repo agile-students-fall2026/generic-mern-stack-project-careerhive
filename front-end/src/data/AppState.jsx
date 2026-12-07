@@ -85,7 +85,17 @@ function AppState(props) {
         setApplications([])
         setProfile(saved)
         setMessage('')
-        setStatus('ready')
+        setStatus('loading')
+
+        try {
+          const savedApplications = saved.email ? await getApplications() : []
+          if (!Array.isArray(savedApplications)) throw new Error('Tracker data is missing')
+          setApplications(savedApplications)
+          setStatus('ready')
+        } catch {
+          setStatus('error')
+          setMessage('Could not load your Tracker. Reload the page to try again.')
+        }
       } finally {
         accountChanging.current = false
       }
