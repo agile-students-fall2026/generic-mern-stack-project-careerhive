@@ -16,6 +16,7 @@ const jobs = JSON.parse(readFileSync(new URL('../../back-end/data/jobs.json', im
 const originalFetch = globalThis.fetch
 let server, dom, root, App, AppState, useAppState, currentState
 let requests, matchHandler, profileHandler
+let resumeReview
 let applicationStore, profileStore, applicationCounter, postStore
 const response = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
@@ -108,6 +109,7 @@ function mockApplication(path, options = {}) {
 function serve(url, options = {}) {
   const path = String(url)
   if (path === '/api/roles') return Promise.resolve(response(fixture('roles')))
+  if (path === '/api/resume/review') return Promise.resolve(response(resumeReview, resumeReview ? 200 : 404))
   if (path === '/api/logout') return Promise.resolve(response({ ok: true, profile: signedOutProfile }))
   if (path === '/api/profile') {
     if (options.method === 'POST') {
@@ -161,6 +163,7 @@ beforeEach(async () => {
   applicationStore = structuredClone(applications)
   postStore = structuredClone(posts)
   profileStore = structuredClone(profile)
+  resumeReview = null
   applicationCounter = 0
 
   profileHandler = () => Promise.resolve(response(profileStore))
@@ -206,6 +209,36 @@ async function type(element, value, key) {
 }
 const detailRoute = index => `/jobs/${encodeURIComponent(jobs[index].id)}`
 const contains = text => document.body.textContent.includes(text)
+
+test('a saved resume review shows each skill and source excerpt once', async () => {
+  const education = 'MS Computer Science, Example University (2018)'
+  const evidence = 'Python, React'
+  const found = (value, quote) => ({ value, evidence: quote, status: 'found' })
+  resumeReview = {
+    profileRevision: profile.revision,
+    resumeUpdatedAt: '2026-12-06T20:00:00Z',
+    degree: found('MS', education),
+    major: found('Computer Science', education),
+    school: found('Example University', education),
+    graduationDate: found('2018', education),
+    workAuthorization: { value: '', evidence: '', status: 'unknown' },
+    skills: [found('Python', evidence), found('React', evidence), found(' python ', evidence)],
+  }
+  await mount('/profile')
+  await waitFor(() => Boolean(button('Save reviewed profile')))
+  const skills = document.querySelector('#review-skills')
+  assert.equal(skills.value, 'Python, React')
+  assert.equal(document.querySelector('#review-degree').value, 'MS')
+  assert.equal(document.querySelector('#review-workAuthorization').value, profile.workAuthorization)
+  const excerpts = document.querySelector('details')
+  assert.equal(excerpts.open, false)
+  assert.deepEqual([...excerpts.querySelectorAll('li')].map(item => item.textContent), [education, evidence])
+
+  await type(skills, 'Python, React, python, SQL')
+  await click(button('Save reviewed profile'))
+  await waitFor(() => contains('Profile updated from your resume review.'))
+  assert.deepEqual(currentState.profile.skills, ['Python', 'React', 'SQL'])
+})
 
 test('Tracker keeps two previews per stage, expands real records and explains an empty filter', async () => {
   applicationStore = jobs.slice(0, 4).map((job, index) => ({ ...applications[0], id: 'preview-' + index, jobId: job.id, stage: 'Saved' }))
