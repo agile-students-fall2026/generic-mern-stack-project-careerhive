@@ -460,9 +460,10 @@ app.use(express.json())
 app.use('/api/matches', async (req, res) => {
   let saved
   const generate = req.body?.generate
-  const demo = (process.env.NODE_ENV !== 'production' && process.env.MATCH_DEMO_MODE === '1')
-    || (req.app.locals.matchDemo && generate === undefined)
-  const live = req.method === 'POST' && !demo
+  const fixtureRequest = req.app.locals.matchDemo && generate === undefined
+  const demoEnabled = process.env.NODE_ENV !== 'production' && process.env.MATCH_DEMO_MODE === '1'
+  const starter = req.account && (fixtureRequest || demoEnabled) ? getStarterDemoProfile(req.account) : null
+  const live = req.method === 'POST' && !(fixtureRequest || starter)
   if (req.method === 'POST') {
     const requested = req.body?.profile
     const incomplete = { error: live ? 'A complete saved profile is required' : 'A complete saved demo profile is required' }
@@ -473,7 +474,6 @@ app.use('/api/matches', async (req, res) => {
       !Number.isInteger(requested.revision) || requested.revision < 1) {
       return res.status(400).json(incomplete)
     }
-    const starter = live ? null : getStarterDemoProfile(req.account)
     const unavailable = { error: 'Saved profile unavailable. Try again.' }
     if (!starter && mongoose.connection.readyState !== 1) {
       return res.status(503).json(unavailable)

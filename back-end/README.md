@@ -51,7 +51,7 @@ Atlas verification commands require locally configured database credentials.
 
 Set `GEMINI_API_KEY` privately in `.env`. `GEMINI_MODEL` selects the model. Use a synthetic saved profile for free-tier rehearsal. Open **See full analysis** on a seeded listing to generate its first analysis. Revisiting it, Home, and Browse read saved analyses without a Gemini call. The score is the percentage of the job's configured skills present in the saved profile. Gemini explains that coverage using stored requirements.
 
-For a local rehearsal without a key, `MATCH_DEMO_MODE=1 npm start` enables labeled deterministic demo scores. Leave the flag off for live verification.
+For a local rehearsal without a key, `MATCH_DEMO_MODE=1 npm start` enables labeled demo scores for the unchanged starter profile. Other profiles use their personal analyses. Leave the flag off for live verification.
 
 ## Proposed Collection Ownership and Identifiers
 
