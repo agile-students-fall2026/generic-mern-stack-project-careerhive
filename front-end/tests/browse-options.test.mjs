@@ -158,3 +158,18 @@ test('deadline and newest sort strict calendar dates with stable ties and unknow
   assert.deepEqual(ids(records), ['rollover', 'later', 'earlier', 'tie', 'missing', 'invalid', 'null'])
   assert.deepEqual(sortJobs([], 'newest'), [])
 })
+
+test('work arrangements match stored values with OR and intersect other filters and search', () => {
+  const records = locationRecords.map((job, index) => ({
+    ...job, workArrangement: ['hybrid', 'on-site', 'remote', 'unknown'][index],
+  }))
+  assert.deepEqual(ids(filterJobs(records, {}, today)), ids(records))
+  for (const [workArrangement, id] of [['hybrid', 'ny'], ['on-site', 'boston'], ['remote', 'duplicate']]) {
+    assert.deepEqual(ids(filterJobs(records, { workArrangements: [workArrangement] }, today)), [id])
+  }
+  const workArrangements = ['hybrid', 'remote']
+  assert.deepEqual(ids(filterJobs(records, { workArrangements }, today)), ['ny', 'duplicate'])
+  const filters = { workArrangements, locations: ['New York, NY'], jobTypes: ['internship'], sponsorsOnly: true, deadlineDays: 7 }
+  assert.deepEqual(ids(searchJobs(filterJobs(records, filters, today), 'react intern')), ['ny'])
+  assert.deepEqual(searchJobs(filterJobs(records, filters, today), 'engineer'), [])
+})

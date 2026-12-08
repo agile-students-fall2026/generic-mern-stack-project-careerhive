@@ -15,11 +15,12 @@ describe('job routes', () => {
   it('reads changes in MongoDB on the next feed, detail and match requests', async () => {
     const stored = database.catalog[0]
     stored.title = 'Title changed in MongoDB'
+    stored.workArrangement = 'remote'
     stored.internalNote = 'Internal metadata'
     stored.match.summary = 'Analysis changed in MongoDB'
 
     const feed = await request.execute(app).get('/api/jobs')
-    expect(feed.body[0]).to.deep.equal({ ...jobs[0], title: stored.title })
+    expect(feed.body[0]).to.deep.equal({ ...jobs[0], title: stored.title, workArrangement: 'remote' })
     const detail = await request.execute(app).get('/api/jobs/' + stored.id)
     expect(detail.body).to.deep.equal(feed.body[0])
     const match = await request.execute(app).get('/api/matches/' + stored.id)

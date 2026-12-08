@@ -209,6 +209,7 @@ test('retrying details does not invalidate the previously loaded Browse list', a
 
 const filterJobs = jobs.map((job, index) => ({
   ...job, jobType: index === 5 ? 'entry-level' : 'internship',
+  workArrangement: ['hybrid', 'remote', 'on-site', 'unknown', undefined, 'hybrid'][index],
   sponsorsVisa: index % 2 === 0, deadline: index === 0 ? '2026-11-09' : '2026-11-13',
 }))
 
@@ -274,6 +275,39 @@ for (const navigation of ['link', 'history']) {
     assert.equal(document.querySelectorAll('.job-card').length, 6)
   })
 }
+
+test('work arrangement controls update cards, zero-result counts, and clear independently of other filters', async () => {
+  globalThis.fetch = serveFilterJobs
+  await mount()
+  const cards = () => [...document.querySelectorAll('.job-card')]
+  await waitFor(() => cards().length === 6)
+  assert.match(cards()[4].textContent, /Work arrangement not listed/)
+
+  await click(buttonNamed('Filters'))
+  await click(checkboxNamed('Hybrid'))
+  await click(checkboxNamed('Remote'))
+  assert.equal(cards().length, 3)
+  await click(checkboxNamed('Full-time entry-level'))
+  await click(checkboxNamed('Hybrid'))
+  assert.match(document.body.textContent, /No matching opportunities/)
+  await click(buttonNamed('Show 0 Results'))
+  await click(document.querySelector('button[aria-label="Remove Full-time entry-level filter"]'))
+  assert.equal(cards().length, 1)
+  assert.match(cards()[0].textContent, /Remote/)
+  await click(cards()[0])
+  await waitFor(() => document.querySelector('h1')?.textContent === jobs[1].title)
+  assert.match(document.querySelector('.job-metadata').textContent, /Work arrangementRemote/)
+  await click(document.querySelector('a.job-back'))
+  await waitFor(() => cards().length === 1)
+  await click(document.querySelector('button[aria-label="Remove Remote filter"]'))
+  assert.equal(cards().length, 6)
+  await click(buttonNamed('Filters'))
+  await click(checkboxNamed('On-site'))
+  await click(buttonNamed('Clear all'))
+  assert.equal(checkboxNamed('On-site').checked, false)
+  await click(buttonNamed('Show 6 Results'))
+  assert.equal(cards().length, 6)
+})
 
 test('no filtered matches is distinct from an empty feed and the sheet closes with zero results', async () => {
   globalThis.fetch = serveFilterJobs

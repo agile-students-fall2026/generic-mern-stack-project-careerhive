@@ -1,3 +1,13 @@
+export const WORK_ARRANGEMENTS = [
+  { value: 'remote', label: 'Remote' },
+  { value: 'hybrid', label: 'Hybrid' },
+  { value: 'on-site', label: 'On-site' },
+]
+
+export function formatWorkArrangement(value) {
+  return WORK_ARRANGEMENTS.find((choice) => choice.value === value)?.label
+}
+
 export function formatJobDate(value) {
   if (!value) return null
   const date = new Date(value)
