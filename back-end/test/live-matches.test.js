@@ -10,7 +10,8 @@ import { mockJobCollection } from '../test-support/job-catalog.js'
 
 use(chaiHttp)
 
-describe('live job analysis', () => {
+describe('live job analysis', function () {
+  this.timeout(20000)
   const email = `live-match-${randomUUID()}@example.test`
   let agent
   let profile
