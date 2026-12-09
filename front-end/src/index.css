@@ -1,11 +1,15 @@
 :root {
-  --color-text: #202328;
+  --color-text: #1e2a3a;
   --color-muted: #555b64;
-  --color-border: #d4d7db;
+  --color-border: #e4ddcc;
   --color-surface: #ffffff;
-  --color-accent-surface: #f6edcc;
+  --color-page: #faf7f0;
+  --color-brand: #f5b700;
+  --color-accent-surface: #fff3c4;
   --color-accent-text: #634900;
   --color-focus: #7b5900;
+  --radius: 10px;
+  --shadow-card: 0 1px 2px rgb(30 42 58 / 6%), 0 4px 12px rgb(30 42 58 / 6%);
   --page-title-size: 1.5rem;
   --space-2: 8px;
   --space-3: 12px;
@@ -23,7 +27,7 @@ body {
   margin: 0;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--color-text);
-  background: var(--color-surface);
+  background: var(--color-page);
   line-height: 1.5;
 }
 
@@ -40,15 +44,26 @@ body {
   align-items: center;
   gap: 16px;
   padding: 20px 0 16px;
-  border-bottom: 1px solid #d4d7db;
+  border-bottom: 3px solid var(--color-brand);
 }
 
 .app-header a {
-  color: #202328;
-  font-size: 1.125rem;
-  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text);
+  font-size: 1.25rem;
+  font-weight: 800;
   letter-spacing: -0.04em;
   text-decoration: none;
+}
+
+.app-header a::before {
+  content: '';
+  width: 22px;
+  height: 25px;
+  background: var(--color-brand);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 
 
@@ -67,13 +82,15 @@ body {
   min-height: 44px;
   padding: 10px 16px;
   border: 1px solid var(--color-text);
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--color-text);
   color: var(--color-surface);
   font: inherit;
   font-weight: 600;
   line-height: 1.4;
   cursor: pointer;
+  box-shadow: 0 1px 2px rgb(30 42 58 / 15%);
+  transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
 .ui-button-secondary {
@@ -82,24 +99,78 @@ body {
 }
 
 .ui-button:hover {
-  background: #444950;
+  background: #2e4059;
   color: var(--color-surface);
+  box-shadow: 0 4px 10px rgb(30 42 58 / 20%);
+  transform: translateY(-1px);
 }
 
 .ui-button-secondary:hover {
   background: var(--color-accent-surface);
+  border-color: var(--color-brand);
   color: var(--color-text);
+}
+
+.ui-button:active {
+  transform: translateY(0);
+  box-shadow: none;
 }
 
 .ui-field {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 0;
+  border: 1px solid #cfc6b0;
+  border-radius: var(--radius);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+}
+
+/* Shared card and pill look across pages (.app raises specificity over page CSS). */
+.app :is(.job-card, .tracker-card, .tracker-total, .deadline-row, .edit-card, .photo-panel,
+  .home-calendar-day, .home-deadline, .home-recommendation, .home-total,
+  .job-filters, .profile-card, .application-stage-option, .job-metadata, .job-match-section) {
+  border-color: var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+.app .job-actions :is(a, button) {
+  border-radius: var(--radius);
+}
+
+.app :is(.job-card-heading, .tracker-card-heading, .job-detail-heading) img {
+  border-radius: 8px;
+}
+
+.app .profile-photo {
+  border-radius: 50%;
+  border-color: var(--color-brand);
+}
+
+.menu-link {
+  border-radius: 8px;
+  transition: background 0.15s, padding 0.15s;
+}
+
+.menu-link:hover {
+  padding-left: var(--space-2);
+  background: var(--color-accent-surface);
+}
+
+.app :is(.job-card, .home-recommendation):hover {
+  border-color: var(--color-brand);
+}
+
+.app :is(.tracker-card-stage, .home-deadline-stage, .job-card-facts .job-match,
+  .profile-tags li, .discussion-tag, .filter-chip, .discussion-topics button,
+  .edit-profile .skill-tags button, .match-skill-chips li) {
+  border-radius: 999px;
+}
+
+.app h1 {
+  letter-spacing: -0.02em;
 }
 
 .ui-button:focus-visible,
