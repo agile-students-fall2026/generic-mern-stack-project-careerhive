@@ -47,6 +47,22 @@
     gap: 8px;
 }
 
+.profile-resume-actions {
+    display: flex;
+    gap: var(--space-2);
+    width: 100%;
+}
+
+.profile-resume-actions .ui-button {
+    min-width: 0;
+    padding-inline: var(--space-2);
+    overflow-wrap: anywhere;
+}
+
+.profile-resume input[type='file'] {
+    max-width: 100%;
+}
+
 .profile-resume label {
     display: flex;
     flex-direction: column;

@@ -127,12 +127,15 @@ function ApplicationDetails({
       <h1>Application Details</h1>
       {actionError && !dialog ? <p role="alert">{actionError}</p> : null}
 
-      <h2>{job?.title || "Unknown job"}</h2>
-      <p>{job?.company || "Unknown company"}</p>
-      <a href={`#/jobs/${encodeURIComponent(application.jobId)}`}
-        onClick={() => window.history.replaceState(null, '', '#/tracker?application=' + encodeURIComponent(application.id))}>
-        View job listing
-      </a>
+      <div className="application-job">
+        <h2>{job?.title || "Unknown job"}</h2>
+        <p>{job?.company || "Unknown company"}</p>
+        <a className="ui-button ui-button-secondary application-job-link"
+          href={`#/jobs/${encodeURIComponent(application.jobId)}`}
+          onClick={() => window.history.replaceState(null, '', '#/tracker?application=' + encodeURIComponent(application.id))}>
+          View job listing
+        </a>
+      </div>
       <section>
         <h3>Current Stage</h3>
         <p>{application.stage}</p>
@@ -217,13 +220,16 @@ function ApplicationDetails({
           onCancel={event => { event.preventDefault(); handleCancelStage() }}>
           <h2 id="application-dialog-title">{dialog === 'stage' ? 'Update Stage' : 'Remove Application'}</h2>
           {dialog === 'stage' ? (
-            <>
-              <label htmlFor="application-stage">Application Stage</label>
-              <select id="application-stage" className="ui-field" value={draftStage} disabled={pending}
-                onChange={event => setDraftStage(event.target.value)}>
-                {stages.map(stage => <option key={stage} value={stage}>{stage}</option>)}
-              </select>
-            </>
+            <fieldset className="application-stage-options" disabled={pending}>
+              <legend>Application Stage</legend>
+              {stages.map(stage => (
+                <label className="application-stage-option" key={stage}>
+                  <input type="radio" name="application-stage" value={stage} checked={draftStage === stage}
+                    onChange={event => setDraftStage(event.target.value)} />
+                  {stage}
+                </label>
+              ))}
+            </fieldset>
           ) : <p>Remove this application and its notes from your Tracker? This cannot be undone.</p>}
           {actionError && <p role="alert">{actionError}</p>}
           <div className="application-actions">

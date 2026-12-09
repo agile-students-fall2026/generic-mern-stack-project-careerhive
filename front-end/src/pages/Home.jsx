@@ -142,8 +142,11 @@ function Home() {
                     {chosen.map((row) => (
                         <li key={row.application.id}>
                             <button type="button" className="home-deadline" onClick={() => setSelectedId(row.application.id)}>
-                                <span>{row.job.title}</span>
-                                <span>{row.application.stage}</span>
+                                <span className="home-deadline-job">
+                                    <strong>{row.job.title}</strong>
+                                    <span>{row.job.company}</span>
+                                </span>
+                                <span className="home-deadline-stage">{row.application.stage}</span>
                             </button>
                         </li>
                     ))}

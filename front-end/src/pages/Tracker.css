@@ -204,6 +204,23 @@
   font-size: var(--page-title-size);
 }
 
+.application-job h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.application-job p {
+  margin: 4px 0 var(--space-3);
+  color: var(--color-muted);
+}
+
+.application-job-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .application-actions {
   display: flex;
   flex-wrap: wrap;
@@ -242,6 +259,50 @@
 
 .application-dialog h2 {
   margin-top: 0;
+}
+
+.application-stage-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.application-stage-options legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 600;
+}
+
+.application-stage-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.application-stage-option input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--color-focus);
+}
+
+.application-stage-option:has(input:checked) {
+  border-color: var(--color-focus);
+  background: var(--color-accent-surface);
+  font-weight: 600;
+}
+
+.application-stage-option:has(input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .application-dialog [role='alert'],
