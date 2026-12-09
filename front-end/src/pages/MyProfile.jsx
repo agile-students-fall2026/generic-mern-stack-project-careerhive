@@ -222,9 +222,15 @@ function MyProfile() {
                             setUploadError('')
                         }}
                     />
-                    <button className="ui-button" type="submit" disabled={!file || uploading}>Upload resume</button>
+                    <div className="profile-resume-actions">
+                        <button className="ui-button" type="submit" disabled={!file || uploading}>Upload resume</button>
+                        {resume ? (
+                            <button className="ui-button ui-button-secondary" type="button" onClick={onReview} disabled={reviewing || uploading}>
+                                Review resume fields
+                            </button>
+                        ) : null}
+                    </div>
                 </form>
-                {resume ? <button className="ui-button" type="button" onClick={onReview} disabled={reviewing || uploading}>Review resume fields</button> : null}
                 {reviewing ? <p role="status">Reviewing resume…</p> : null}
                 {draft && review ? (
                     <form className="profile-resume" onSubmit={onConfirm}>

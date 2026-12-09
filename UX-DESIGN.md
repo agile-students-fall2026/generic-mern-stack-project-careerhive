@@ -158,7 +158,7 @@ For the current demo (#150), Setup and Edit Profile share major, May/December gr
 
 The dashboard a user sees after logging in. It shows what needs their attention right now:
 
-- **Upcoming Deadlines**: a month calendar of tracker deadlines. Today is labeled, and each date on or after today shows how many applications are due. Choosing a date lists those applications and opens Application Details. Previous month, Next month, and This month move the calendar. "See all" goes to Deadlines.
+- **Upcoming Deadlines**: a month calendar of tracker deadlines. Today is labeled, and each date on or after today shows how many applications are due. Choosing a date shows cards below the calendar with each role, company, and stage. The cards highlight on hover and keyboard focus. Selecting a card opens Application Details. Previous month, Next month, and This month move the calendar. "See all" goes to Deadlines.
 - **My Applications**: how many applications are in each stage. Tapping a box opens **My Tracker** filtered to that stage.
 - Stages with zero applications are hidden from the summary and tracker. They remain available when choosing an application's stage.
 - **Recommended for You**: jobs that match the user's profile, with their AI match percentage. Tapping a card opens **Job Details**.
@@ -281,14 +281,14 @@ Where the user manages a single application.
 
 - Shows the current stage, the deadline and how many days are left, and a history of when the application moved between stages.
 - Users can write notes, like referrals or reminders to follow up, and save them.
-- "View job listing" opens the original **Job Details** page.
+- The outlined "View job listing" action opens the original **Job Details** page.
 - "Update Stage" and "Remove from Tracker" open pop-ups (screens 18 and 19).
 
 <img src="./ux-design/wireframes-17-application-details.drawio.png" alt="Application Details wireframe" width="300">
 
 #### 18. Application Details with Update Stage
 
-A pop-up for moving the application to a different stage. The current stage is selected when it opens. After tapping "Update", the new stage and today's date are added to the stage history.
+A pop-up for moving the application to a different stage. The six stages appear as square choices in two columns. The current stage is selected when the dialog opens, and only one stage can be selected at a time. After tapping "Update", the new stage and today's date are added to the stage history.
 
 The React stage and removal pop-ups use native modal dialogs: Cancel/Escape preserves the record and restores focus. Controls wait for Express; a failed write retains the draft and shows an error. Tracker cards and Application Details reuse the shared controls and square surfaces.
 
@@ -322,6 +322,8 @@ Lists upcoming deadlines for every job in the user's tracker, soonest first, so 
 #### 21. My Profile
 
 Shows the info the user entered during Profile Setup: education, skills, the types of roles they want, preferred locations, and work authorization. "Edit Profile" lets them change it, and "Log Out" signs them out and goes back to **Welcome**.
+
+The résumé file picker sits above the upload action. When an active résumé is available, "Review resume fields" appears alongside "Upload resume".
 
 <img src="./ux-design/wireframes-21-profile.drawio.png" alt="My Profile wireframe" width="300">
 

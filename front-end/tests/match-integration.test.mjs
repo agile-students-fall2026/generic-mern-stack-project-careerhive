@@ -203,6 +203,8 @@ async function mount(route = '/jobs') {
 async function navigate(route) { await act(async () => { window.location.hash = `#${route}`; await tick() }) }
 async function click(element) { assert.ok(element, 'Expected clickable control'); await act(async () => { element.click(); await tick() }) }
 const button = text => Array.from(document.querySelectorAll('button')).find(item => item.textContent.trim() === text)
+const stageOptions = () => [...document.querySelectorAll('dialog input[type="radio"]')]
+const selectedStage = () => stageOptions().find(option => option.checked)?.value
 async function type(element, value, key) {
   assert.ok(element)
   await act(async () => {
@@ -243,6 +245,29 @@ test('a saved resume review shows each skill and source excerpt once', async () 
   await click(button('Save reviewed profile'))
   await waitFor(() => contains('Profile updated from your resume review.'))
   assert.deepEqual(currentState.profile.skills, ['Python', 'React', 'SQL'])
+})
+
+test('reviewing an active resume uses its own action in the upload form', async () => {
+  const submissions = []
+  globalThis.fetch = (path, options = {}) => {
+    if (options.method === 'POST') submissions.push(path)
+    if (path === '/api/resume') return Promise.resolve(response({ filename: 'example.pdf', status: 'active' }))
+    if (path === '/api/resume/review' && options.method === 'POST') {
+      return Promise.resolve(response({ error: 'Resume review is unavailable.' }, 503))
+    }
+    return serve(path, options)
+  }
+  await mount('/profile')
+  await waitFor(() => button('Review resume fields'))
+  const upload = button('Upload resume')
+  const review = button('Review resume fields')
+  assert.ok(upload.form)
+  assert.ok(review.form === upload.form, 'Review and Upload should share the resume form')
+  assert.equal(upload.type, 'submit')
+  assert.equal(review.type, 'button')
+  await click(review)
+  await waitFor(() => contains('Resume review is unavailable.'))
+  assert.deepEqual(submissions, ['/api/resume/review'])
 })
 
 test('Tracker keeps two previews per stage, expands real records and explains an empty filter', async () => {
@@ -365,21 +390,19 @@ test('stage dialog cancels safely, retains a failed choice and prevents duplicat
   assert.ok(trigger); trigger.focus()
   await click(trigger)
   assert.ok(document.querySelector('dialog[open]'))
-  assert.equal(document.querySelector('#application-stage').multiple, false)
-  await act(async () => {
-    document.querySelector('#application-stage').value = 'Offer'
-    document.querySelector('#application-stage').dispatchEvent(new window.Event('change', { bubbles: true }))
-  })
+  assert.deepEqual(stageOptions().map(option => option.value), ['Saved', 'Preparing', 'Applied', 'Interview', 'Rejected', 'Offer'])
+  assert.equal(selectedStage(), saved.stage)
+  assert.equal(button('Update').disabled, true)
+  const chooseOffer = () => click(stageOptions().find(option => option.value === 'Offer'))
+  await chooseOffer()
+  assert.deepEqual(stageOptions().filter(option => option.checked).map(option => option.value), ['Offer'])
   await click(button('Cancel'))
   assert.equal(currentState.applications[0].stage, saved.stage)
   assert.equal(document.activeElement, trigger)
   assert.equal(document.body.style.overflow, '')
   await click(trigger)
-  assert.equal(document.querySelector('#application-stage').value, saved.stage)
-  await act(async () => {
-    document.querySelector('#application-stage').value = 'Offer'
-    document.querySelector('#application-stage').dispatchEvent(new window.Event('change', { bubbles: true }))
-  })
+  assert.equal(selectedStage(), saved.stage)
+  await chooseOffer()
   const send = globalThis.fetch, pending = deferred()
   let writes = 0
   globalThis.fetch = (url, options = {}) => {
@@ -391,7 +414,7 @@ test('stage dialog cancels safely, retains a failed choice and prevents duplicat
   assert.equal(writes, 1)
   await act(async () => pending.resolve(response({ error: 'Stage unavailable' }, 503)))
   await waitFor(() => contains('Stage unavailable'))
-  assert.equal(document.querySelector('#application-stage').value, 'Offer')
+  assert.equal(selectedStage(), 'Offer')
   assert.equal(currentState.applications[0].stage, saved.stage)
   globalThis.fetch = send
   await click(button('Update'))
@@ -447,7 +470,14 @@ test('January sample deadlines agree across Home, Deadlines, Browse, and Job Det
   assert.match(day(13).getAttribute('aria-label'), /January 13, 2027, 1 deadline/)
   assert.match(day(16).getAttribute('aria-label'), /January 16, 2027, 1 deadline/)
   await click(day(13))
-  assert.match(document.querySelector('.home-deadline').textContent, /Software Engineering Intern/)
+  const brightspaceDeadline = document.querySelector('.home-deadline')
+  assert.match(brightspaceDeadline.textContent, /Software Engineering Intern/)
+  assert.match(brightspaceDeadline.textContent, /Brightspace Labs/)
+  assert.match(brightspaceDeadline.textContent, new RegExp(applications.find(item => item.jobId === jobs[0].id).stage))
+  await click(brightspaceDeadline)
+  await waitFor(() => contains('Application Details'))
+  assert.ok(contains('Brightspace Labs'))
+  await click(button('Back to Tracker'))
   await click(button('Next'))
   assert.equal(document.querySelector('.home-deadline'), null)
   await click(button('Previous'))
@@ -1022,7 +1052,7 @@ test('a saved listing shows its current stage and opens the matching application
   assert.ok(contains(jobs[0].title))
   assert.equal(document.querySelector('textarea').value, saved.note)
   await click(button('Update Stage'))
-  assert.equal(document.querySelector('#application-stage').value, saved.stage)
+  assert.equal(selectedStage(), saved.stage)
   await click(button('Cancel'))
   await act(async () => currentState.updateApplication(saved.id, { stage: 'Offer' }))
   await navigate(detailRoute(0))
@@ -1061,7 +1091,7 @@ test('saving a new listing links directly to its application with the selected s
   await waitFor(() => contains('Application Details'))
   assert.ok(contains(job.title))
   await click(button('Update Stage'))
-  assert.equal(document.querySelector('#application-stage').value, 'Preparing')
+  assert.equal(selectedStage(), 'Preparing')
   await click(button('Cancel'))
   assert.equal(document.querySelector('textarea').value, 'Review the portfolio requirements.')
   await click(button('Back to Tracker'))
