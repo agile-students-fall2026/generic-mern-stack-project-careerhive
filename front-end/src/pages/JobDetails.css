@@ -156,32 +156,3 @@
   outline: 3px solid #7b5900;
   outline-offset: 3px;
 }
-
-.job-content[aria-labelledby='save-tracker-title'] {
-  display: grid;
-  gap: 8px;
-  padding: 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-}
-
-.job-content[aria-labelledby='save-tracker-title'] label {
-  font-weight: 600;
-}
-
-.job-content[aria-labelledby='save-tracker-title'] :is(select, textarea) {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid #cfc6b0;
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-}
-
-.job-content .job-actions button + button:not(:disabled) {
-  background: var(--color-surface);
-  color: var(--color-text);
-}
