@@ -12,13 +12,95 @@ function timeAgo(date) {
   return `${Math.floor(days / 7)}w ago`
 }
 
-export function PostItem({ post }) {
+export function PostItem({ post, children }) {
   return (
     <li className="discussion-post">
       <p><strong>{post.anonymous ? 'Anonymous' : post.author}</strong> <span>{timeAgo(post.createdAt)}</span></p>
       <span className="discussion-tag">{post.topic}</span>
       <p>{post.body}</p>
+      {children}
     </li>
+  )
+}
+
+function OwnPost({ post }) {
+  const { updatePost, removePost } = useAppState()
+  const [mode, setMode] = useState(null)
+  const [topic, setTopic] = useState(post.topic)
+  const [body, setBody] = useState(post.body)
+  const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
+
+  function open(nextMode) {
+    setTopic(post.topic)
+    setBody(post.body)
+    setError('')
+    setMode(nextMode)
+  }
+
+  async function run(action) {
+    setPending(true)
+    setError('')
+
+    try {
+      await action()
+      setMode(null)
+    } catch (problem) {
+      setError(problem.message)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  function handleSave() {
+    if (!body.trim()) {
+      setError('Please write something before saving.')
+      return
+    }
+
+    run(() => updatePost(post, { topic, body: body.trim() }))
+  }
+
+  if (mode === 'edit') {
+    return (
+      <li className="discussion-form">
+        <label htmlFor={`edit-topic-${post.id}`}>Topic</label>
+        <select id={`edit-topic-${post.id}`} className="ui-field" value={topic} disabled={pending}
+          onChange={(event) => setTopic(event.target.value)}>
+          {TOPICS.map((name) => <option key={name}>{name}</option>)}
+        </select>
+
+        <label htmlFor={`edit-body-${post.id}`}>Your post</label>
+        <textarea id={`edit-body-${post.id}`} className="ui-field" rows={4} value={body} disabled={pending} autoFocus
+          onChange={(event) => { setBody(event.target.value); setError('') }} />
+        {error && <p className="discussion-error" role="alert">{error}</p>}
+
+        <div className="discussion-actions">
+          <button type="button" className="ui-button ui-button-secondary" disabled={pending} onClick={() => setMode(null)}>Cancel</button>
+          <button type="button" className="ui-button" disabled={pending} onClick={handleSave}>{pending ? 'Saving…' : 'Save'}</button>
+        </div>
+      </li>
+    )
+  }
+
+  return (
+    <PostItem post={post}>
+      {mode === 'delete' ? (
+        <div role="group" aria-label="Confirm delete">
+          <p>Delete this post? This cannot be undone.</p>
+          {error && <p className="discussion-error" role="alert">{error}</p>}
+          <div className="discussion-actions">
+            <button type="button" className="ui-button ui-button-secondary" disabled={pending} autoFocus onClick={() => setMode(null)}>Cancel</button>
+            <button type="button" className="ui-button" disabled={pending} onClick={() => run(() => removePost(post))}>{pending ? 'Deleting…' : 'Yes, delete'}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="discussion-own">
+          <button type="button" onClick={() => open('edit')}>Edit</button>
+          <button type="button" onClick={() => open('delete')}>Delete</button>
+        </div>
+      )}
+    </PostItem>
   )
 }
 
@@ -158,7 +240,9 @@ export default function Discussion({ jobId }) {
         <p>{jobPosts.length === 0 ? 'No posts yet.' : `No ${topic} posts yet.`}</p>
       ) : (
         <ul className="discussion-list">
-          {shown.map((post) => <PostItem key={post.id} post={post} />)}
+          {shown.map((post) => post.mine
+            ? <OwnPost key={post.id} post={post} />
+            : <PostItem key={post.id} post={post} />)}
         </ul>
       )}
     </section>
