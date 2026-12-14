@@ -8,6 +8,8 @@ import {
   deleteApplication,
   getDiscussions,
   createDiscussionPost,
+  updateDiscussionPost,
+  deleteDiscussionPost,
   getMatch,
   getProfile,
   logIn as postLogIn,
@@ -39,9 +41,8 @@ function AppState(props) {
           throw new Error('Required CareerHive data is missing')
         }
 
-        setPosts(posts)
-
         if (version !== profileVersion.current) return
+        setPosts(posts)
         setProfile(profile)
         setApplications(applications)
         setStatus('ready')
@@ -83,12 +84,18 @@ function AppState(props) {
         applicationWriteQueues.current.clear()
 
         setApplications([])
+        setPosts(previous => previous.map(post => ({ ...post, mine: false })))
         setProfile(saved)
         setMessage('')
         setStatus('loading')
 
         try {
-          const savedApplications = saved.email ? await getApplications() : []
+          // The server marks which posts belong to this account, so load them again.
+          const [savedApplications, savedPosts] = await Promise.all([
+            saved.email ? getApplications() : [],
+            getDiscussions().catch(() => null),
+          ])
+          if (Array.isArray(savedPosts)) setPosts(savedPosts)
           if (!Array.isArray(savedApplications)) throw new Error('Tracker data is missing')
           setApplications(savedApplications)
           setStatus('ready')
@@ -228,6 +235,35 @@ function AppState(props) {
     )
   }
 
+  async function changePost(request, apply) {
+    if (accountChanging.current) {
+      throw new Error('Your account is changing. Please try again.')
+    }
+
+    const version = profileVersion.current
+    const result = await request()
+
+    if (version !== profileVersion.current) {
+      throw new Error('Your account changed. Please try again.')
+    }
+
+    setPosts(previous => apply(previous, result))
+  }
+
+  function updatePost(post, change) {
+    return changePost(
+      () => updateDiscussionPost(post, change),
+      (previous, saved) => previous.map(item => item.id === saved.id ? saved : item)
+    )
+  }
+
+  function removePost(post) {
+    return changePost(
+      () => deleteDiscussionPost(post),
+      previous => previous.filter(item => item.id !== post.id)
+    )
+  }
+
   async function resetAll() {
     await changeAccount(postLogOut)
   }
@@ -260,6 +296,8 @@ function AppState(props) {
     updateApplication,
     addApplication,
     addPost,
+    updatePost,
+    removePost,
     resetAll,
     matchFor,
     removeApplication,
