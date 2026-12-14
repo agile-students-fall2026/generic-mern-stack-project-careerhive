@@ -7,7 +7,11 @@ export const DISCUSSION_TOPICS = [
   'Update',
 ]
 
-export function publicDiscussion(record) {
+// `mine` is only added for the post's own author, so anonymous posts stay anonymous to everyone else.
+export function publicDiscussion(record, viewerId) {
+  const mine = viewerId && record.authorAccountId &&
+    String(record.authorAccountId) === String(viewerId)
+
   return {
     id: record.id,
     jobId: record.jobId,
@@ -16,6 +20,7 @@ export function publicDiscussion(record) {
     anonymous: record.anonymous,
     author: record.anonymous ? 'Anonymous' : record.author,
     createdAt: new Date(record.createdAt).toISOString(),
+    ...(mine && { mine: true }),
   }
 }
 

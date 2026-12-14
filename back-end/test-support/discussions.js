@@ -11,7 +11,7 @@ export function createMemoryDiscussionStore() {
   )
 
   return {
-    async list({ jobId, topic } = {}) {
+    async list({ jobId, topic, viewerId } = {}) {
       return records
         .filter(post =>
           (jobId === undefined || post.jobId === jobId) &&
@@ -20,7 +20,7 @@ export function createMemoryDiscussionStore() {
         .sort((a, b) =>
           Date.parse(b.createdAt) - Date.parse(a.createdAt)
         )
-        .map(publicDiscussion)
+        .map(post => publicDiscussion(post, viewerId))
     },
 
     async create(input) {
@@ -45,7 +45,7 @@ export function createMemoryDiscussionStore() {
           throw error
         }
 
-        return publicDiscussion(existing)
+        return publicDiscussion(existing, input.authorAccountId)
       }
 
       const record = {
@@ -57,7 +57,7 @@ export function createMemoryDiscussionStore() {
 
       records.unshift(record)
 
-      return publicDiscussion(record)
+      return publicDiscussion(record, input.authorAccountId)
     },
   }
 }

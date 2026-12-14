@@ -166,6 +166,7 @@ describe('discussion routes', () => {
         'anonymous',
         'author',
         'createdAt',
+        'mine',
       ]
 
       expect(Object.keys(result.body))
@@ -179,6 +180,12 @@ describe('discussion routes', () => {
 
       expect(stored).to.deep.equal(result.body)
       expect(Object.keys(stored)).to.have.members(fields)
+
+      const signedOut = await request.execute(app).get('/api/discussions')
+      const publicPost = signedOut.body.find(post => post.id === result.body.id)
+
+      expect(Object.keys(publicPost))
+        .to.have.members(fields.filter(field => field !== 'mine'))
 
     } finally {
       agent.close()

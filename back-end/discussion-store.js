@@ -16,7 +16,7 @@ export const mongoDiscussions = {
     await Discussion.createIndexes()
   },
 
-  async list({ jobId, topic } = {}) {
+  async list({ jobId, topic, viewerId } = {}) {
     requireConnection()
 
     const filter = {}
@@ -30,11 +30,12 @@ export const mongoDiscussions = {
     }
 
     const records = await Discussion.find(filter)
+      .select('+authorAccountId')
       .sort({ createdAt: -1, _id: -1 })
       .lean()
       .exec()
 
-    return records.map(publicDiscussion)
+    return records.map(record => publicDiscussion(record, viewerId))
   },
 
   async create(input) {
@@ -53,7 +54,7 @@ export const mongoDiscussions = {
         createdAt: new Date(),
       })
 
-      return publicDiscussion(record)
+      return publicDiscussion(record, input.authorAccountId)
 
     } catch (error) {
       if (error.code !== 11000 || !input.requestId) {
@@ -63,7 +64,7 @@ export const mongoDiscussions = {
       const existing = await Discussion.findOne({
         authorAccountId: input.authorAccountId,
         requestId: input.requestId,
-      }).lean().exec()
+      }).select('+authorAccountId').lean().exec()
 
       if (!existing) throw error
 
@@ -82,7 +83,7 @@ export const mongoDiscussions = {
         throw conflict
       }
 
-      return publicDiscussion(existing)
+      return publicDiscussion(existing, input.authorAccountId)
     }
   },
 }

@@ -141,7 +141,7 @@ app.use('/api/discussions', express.json(), async (req, res) => {
     }
 
     try {
-      const posts = await store.list({ jobId, topic })
+      const posts = await store.list({ jobId, topic, viewerId: req.authSession?.accountId })
 
       return res.json(posts)
     } catch {
