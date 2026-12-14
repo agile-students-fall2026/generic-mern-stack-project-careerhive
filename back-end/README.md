@@ -137,6 +137,8 @@ Discussion seeding reuses the existing JSON fixtures and does not overwrite exis
 - GET `/api/discussions/:jobId`
 - Optional `topic` query parameter for both GET endpoints.
 - POST `/api/discussions/:jobId`
+- PATCH `/api/discussions/:jobId/:postId` (author only)
+- DELETE `/api/discussions/:jobId/:postId` (author only)
 
 Posting requires valid JWT authentication. Author identity is determined by the server rather than client input.
 

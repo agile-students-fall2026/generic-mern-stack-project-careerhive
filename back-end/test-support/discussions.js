@@ -59,5 +59,27 @@ export function createMemoryDiscussionStore() {
 
       return publicDiscussion(record, input.authorAccountId)
     },
+
+    async findAuthor({ id, jobId }) {
+      const post = records.find(post => post.id === id && post.jobId === jobId)
+
+      return post && { accountId: String(post.authorAccountId ?? '') }
+    },
+
+    async update({ id, authorAccountId, topic, body }) {
+      const post = records.find(post =>
+        post.id === id && post.authorAccountId === authorAccountId
+      )
+
+      return post && publicDiscussion(Object.assign(post, { topic, body }), authorAccountId)
+    },
+
+    async remove({ id, authorAccountId }) {
+      const index = records.findIndex(post =>
+        post.id === id && post.authorAccountId === authorAccountId
+      )
+
+      if (index !== -1) records.splice(index, 1)
+    },
   }
 }

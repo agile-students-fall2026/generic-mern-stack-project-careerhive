@@ -286,4 +286,65 @@ describe('discussion routes', () => {
     }
   })
 
+  it('lets only the author edit and delete a post', async () => {
+    const author = request.agent(app)
+    const other = request.agent(app)
+
+    try {
+      const accounts = JSON.parse(
+        readFileSync(new URL('../data/accounts.json', import.meta.url))
+      )
+
+      await author.post('/api/login').send(accounts[0])
+      const signup = await other.post('/api/signup').send({
+        name: 'Other Poster',
+        email: 'other-poster@example.test',
+        password: accounts[0].password,
+      })
+      expect(signup).to.have.status(201)
+
+      const path = '/api/discussions/' + discussions[0].jobId
+      const created = await author.post(path).send({
+        topic: 'Interview',
+        body: 'Before the edit',
+        anonymous: true,
+      })
+      const postPath = path + '/' + created.body.id
+      const change = { topic: 'Update', body: '  After the edit  ' }
+      const stored = async () =>
+        (await author.get(path)).body.find(post => post.id === created.body.id)
+
+      for (const [client, status] of [[request.execute(app), 401], [other, 403]]) {
+        expect(await client.patch(postPath).send(change)).to.have.status(status)
+      }
+      expect(await request.execute(app).delete(postPath)).to.have.status(401)
+      expect(await other.delete(postPath)).to.have.status(403)
+      expect(await stored()).to.deep.equal(created.body)
+
+      expect(await author.patch(path + '/' + discussions[0].id).send(change)).to.have.status(403)
+      expect(await author.delete(path + '/' + discussions[0].id)).to.have.status(403)
+      expect(await author.patch(path + '/missing-post').send(change)).to.have.status(404)
+
+      for (const invalid of [{ topic: 'Other' }, { body: ' ' }, { body: 42 }]) {
+        expect(await author.patch(postPath).send({ ...change, ...invalid })).to.have.status(400)
+      }
+
+      const edited = await author.patch(postPath).send(change)
+      expect(edited).to.have.status(200)
+      expect(edited.body).to.deep.equal({
+        ...created.body,
+        topic: 'Update',
+        body: 'After the edit',
+      })
+      expect(edited.body.author).to.equal('Anonymous')
+      expect(await stored()).to.deep.equal(edited.body)
+
+      expect(await author.delete(postPath)).to.have.status(204)
+      expect(await stored()).to.equal(undefined)
+      expect(await author.delete(postPath)).to.have.status(404)
+    } finally {
+      author.close()
+      other.close()
+    }
+  })
 })

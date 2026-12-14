@@ -86,4 +86,33 @@ export const mongoDiscussions = {
       return publicDiscussion(existing, input.authorAccountId)
     }
   },
+
+  async findAuthor({ id, jobId }) {
+    requireConnection()
+
+    const post = await Discussion.findOne({ id, jobId })
+      .select('+authorAccountId')
+      .lean()
+      .exec()
+
+    return post && { accountId: String(post.authorAccountId ?? '') }
+  },
+
+  async update({ id, authorAccountId, topic, body }) {
+    requireConnection()
+
+    const post = await Discussion.findOneAndUpdate(
+      { id, authorAccountId },
+      { topic, body },
+      { returnDocument: 'after', runValidators: true }
+    ).select('+authorAccountId').lean().exec()
+
+    return post && publicDiscussion(post, authorAccountId)
+  },
+
+  async remove({ id, authorAccountId }) {
+    requireConnection()
+
+    await Discussion.deleteOne({ id, authorAccountId }).exec()
+  },
 }
