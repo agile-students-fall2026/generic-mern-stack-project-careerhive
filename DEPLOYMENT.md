@@ -107,3 +107,11 @@ The server infrastructure and database connection are ready for the remaining de
 Public application availability, HTTPS configuration, production process startup, and browser-based acceptance testing are separate deployment steps.
 
 The Droplet should remain available until grading is complete. Monitor the remaining promotional credit and remove paid resources afterward to avoid unnecessary charges.
+
+## Continuous deployment (#225)
+
+The CI workflow deploys the tested commit after both suites pass on a push to `master`. Set repository variables `DROPLET_HOST`, `DROPLET_USER`, `DROPLET_APP_DIR`, and `DROPLET_PM2_NAME` to the Droplet host, SSH account, live checkout path, and existing PM2 process name. `DROPLET_HOST` enables deployment.
+
+Create a `production` GitHub Actions environment restricted to `master`. Set its `DROPLET_SSH_KEY` secret to a dedicated deployment private key and its `DROPLET_KNOWN_HOSTS` secret to the verified Droplet SSH host entry. Add the corresponding public key to the deployment account's `~/.ssh/authorized_keys`. Keep `back-end/.env` on the Droplet.
+
+The server builds before restarting PM2. It restores the previous checkout and build if the new process fails its health or catalog check. Use the existing database seed commands when a release changes the seed data.
