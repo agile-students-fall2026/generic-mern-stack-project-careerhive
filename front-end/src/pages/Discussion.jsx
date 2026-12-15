@@ -12,6 +12,12 @@ function timeAgo(date) {
   return `${Math.floor(days / 7)}w ago`
 }
 
+// crypto.randomUUID only exists on HTTPS or localhost; the deployed site is plain HTTP.
+function newRequestId() {
+  return Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)),
+    (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
 export function PostItem({ post, children }) {
   return (
     <li className="discussion-post">
@@ -157,7 +163,7 @@ export default function Discussion({ jobId }) {
     if (pendingRequest.current?.signature !== signature) {
       pendingRequest.current = {
         signature,
-        requestId: globalThis.crypto.randomUUID(),
+        requestId: newRequestId(),
       }
     }
 

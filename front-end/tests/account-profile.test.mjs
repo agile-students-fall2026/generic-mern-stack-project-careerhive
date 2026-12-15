@@ -718,3 +718,19 @@ test('authors edit and delete only their own discussion posts', async () => {
   await waitFor(() => !document.body.textContent.includes('Post after editing'))
   assert.equal((await read()).some(post => post.id === id), false)
 })
+
+test('discussion posts work on plain HTTP, where crypto.randomUUID is missing', async () => {
+  Object.defineProperty(globalThis.crypto, 'randomUUID', { value: undefined, configurable: true })
+  try {
+    await mount(); await waitFor(() => state.status === 'ready')
+    await signup('HttpPoster'); await signupFinished()
+    await navigate('/jobs/brightspace-software-intern/discussion')
+    await click('New Post')
+    await type(document.querySelector('#new-post-body'), 'Posted over plain HTTP')
+    await click('Post')
+    await waitFor(() => state.posts.some(post => post.body === 'Posted over plain HTTP'))
+  } finally {
+    delete globalThis.crypto.randomUUID
+  }
+})
+
