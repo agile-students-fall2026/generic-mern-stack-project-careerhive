@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { getJob, getJobs } from './jobs/api.js'
-import { getJobHref, parseJobRoute } from './jobs/routes.js'
+import { getJobHref, getJobLoginHref, parseJobRoute } from './jobs/routes.js'
 import { DEFAULT_FILTERS } from './jobs/browse.js'
 import BrowseJobs from './pages/BrowseJobs.jsx'
 import JobDetails from './pages/JobDetails.jsx'
@@ -20,11 +20,11 @@ import Home from './pages/Home.jsx'
 import Deadlines from './pages/Deadlines.jsx'
 import Discussion from './pages/Discussion.jsx'
 
-function JobDetailsRoute({ jobId, appState, ...props }) {
+function JobDetailsRoute({ jobId, appState, sessionExpired, ...props }) {
   const match = useJobMatch(jobId, appState)
   const ready = appState.status === 'ready'
   return <JobDetails {...props}
-    signedOut={ready && !appState.profile?.email}
+    signedOut={ready && (!appState.profile?.email || sessionExpired)}
     matchResource={match.resource}
     onMatchRetry={ready ? match.retry : undefined}
     onMatchGenerate={ready ? match.generate : undefined}
@@ -38,6 +38,8 @@ function BrowseRoute({ jobs, status, appState, ...props }) {
 
 function App() {
   const [hash, setHash] = useState(() => window.location.hash)
+  const [saveDraft, setSaveDraft] = useState(null)
+  const [expiredProfileId, setExpiredProfileId] = useState(null)
   const [attempt, setAttempt] = useState(0)
   const [menuOpen, setMenuOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
@@ -55,8 +57,16 @@ function App() {
   const browseLoaded = route.kind === 'browse' && current.status === 'ready'
 
   useEffect(() => {
+
     function updateRoute() {
-      setHash(window.location.hash)
+      const nextHash = window.location.hash
+      setHash(nextHash)
+      // Keep a draft only for one trip to login and back to this listing.
+      setSaveDraft(draft => {
+        if (!draft) return null
+        const destination = draft.authenticated ? getJobHref(draft.jobId) : getJobLoginHref(draft.jobId)
+        return nextHash === destination ? draft : null
+      })
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', updateRoute)
@@ -118,8 +128,10 @@ function App() {
         ? { ok: true, message: 'Job saved to Tracker.' }
         : { ok: false, message: 'This job is already in your Tracker.' }
     } catch (error) {
+      if (error?.status === 401) setExpiredProfileId(appState.profile.id)
       return {
         ok: false,
+        signInRequired: error?.status === 401,
         message: error instanceof Error
           ? error.message
           : 'Unable to save this job.',
@@ -157,7 +169,11 @@ function App() {
     const jobId = queryStart === -1 ? null : new URLSearchParams(path.slice(queryStart + 1)).get('jobId')
     return (
       <main className="app">
-        <LogIn key={path} jobHref={jobId ? getJobHref(jobId) : null} />
+        <LogIn key={path} jobHref={jobId ? getJobHref(jobId) : null}
+          onSuccess={() => {
+            setExpiredProfileId(null)
+            setSaveDraft(draft => draft && { ...draft, authenticated: true })
+          }} />
       </main>
     )
   }
@@ -199,6 +215,13 @@ function App() {
           query={browseQuery} onQueryChange={setBrowseQuery} sort={browseSort} onSortChange={setBrowseSort} />
       ) : route.kind === 'details' ? (
         <JobDetailsRoute key={route.id} jobId={route.id} appState={appState} job={current.data} status={current.status} onRetry={retry}
+          sessionExpired={expiredProfileId === appState.profile?.id}
+          initialDraft={saveDraft?.authenticated && saveDraft.jobId === route.id && saveDraft.profileId === appState.profile?.id
+            ? saveDraft : null}
+          onSignInAgain={draft => {
+            setSaveDraft({ ...draft, jobId: route.id, profileId: appState.profile.id })
+            window.location.hash = getJobLoginHref(route.id)
+          }}
           application={appState.applications.find((application) => application.jobId === route.id)}
           onSaveToTracker={
             appState.status === 'ready' && current.status === 'ready'
