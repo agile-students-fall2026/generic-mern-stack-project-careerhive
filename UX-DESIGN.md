@@ -129,7 +129,7 @@ The landing page for anyone who isn't logged in. It explains what CareerHive doe
 
 Returning users log in with their email and password.
 
-- After a successful login, the user goes to **Home**.
+- Login normally opens **Home**. Users who choose **Sign in to save** return to the same job listing and decide when to save it (#242).
 - "Sign up" at the bottom goes to **Sign Up**.
 - **Forgot password?** opens an email form with a generic confirmation. A single-use link opens **Reset Password**, where users enter and confirm a new password. An unusable link offers a new request. After a reset, users return to **Log In**. Sprint 2 demonstrates this flow with local simulated delivery as described in the [README](./README.md#running-the-back-end).
 
@@ -225,6 +225,7 @@ The full page for one job listing.
 
 - Browse cards and Job Details show location and work arrangement together, followed by the term when listed (#230).
 - The info box at the top has the deadline, posting date, visa sponsorship / work authorization info, and pay.
+- Signed-out visitors see **Sign in to save**. If a session expires during a save, signing back into the same account in the same tab restores the stage and note. The draft is lost if the user switches accounts, cancels login, or refreshes the page.
 - **Save to Tracker** adds the job to the user's tracker (see screen 12). Once it's saved, the button changes to show the current stage, like "In Tracker: Saved", and tapping it opens the application in **My Tracker**.
 - **Apply on Company Site** opens the company's official application page in a new tab. CareerHive doesn't handle the actual application just yet.
 - **AI Match** gives a short summary of how well the job fits the user's profile. "See full analysis" opens the full breakdown (screen 13).
