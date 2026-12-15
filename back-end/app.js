@@ -280,6 +280,11 @@ app.use('/api/discussions', express.json(), async (req, res) => {
     })
   }
 }, (error, req, res, next) => {
+  // A post link with broken % characters fails before any route runs.
+  if (error instanceof URIError) {
+    return res.status(400).json({ error: 'Invalid discussion link.' })
+  }
+
   if (
     error.type !== 'entity.parse.failed' &&
     error.type !== 'entity.too.large'

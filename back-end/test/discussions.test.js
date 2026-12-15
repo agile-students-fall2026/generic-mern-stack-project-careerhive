@@ -325,6 +325,13 @@ describe('discussion routes', () => {
       expect(await author.delete(path + '/' + discussions[0].id)).to.have.status(403)
       expect(await author.patch(path + '/missing-post').send(change)).to.have.status(404)
 
+      for (const method of ['patch', 'delete']) {
+        const badLink = await author[method](path + '/%ZZ').send(change)
+        expect(badLink).to.have.status(400)
+        expect(badLink).to.be.json
+        expect(badLink.body).to.deep.equal({ error: 'Invalid discussion link.' })
+      }
+
       for (const invalid of [{ topic: 'Other' }, { body: ' ' }, { body: 42 }]) {
         expect(await author.patch(postPath).send({ ...change, ...invalid })).to.have.status(400)
       }
