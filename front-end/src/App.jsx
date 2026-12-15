@@ -24,6 +24,7 @@ function JobDetailsRoute({ jobId, appState, ...props }) {
   const match = useJobMatch(jobId, appState)
   const ready = appState.status === 'ready'
   return <JobDetails {...props}
+    signedOut={ready && !appState.profile?.email}
     matchResource={match.resource}
     onMatchRetry={ready ? match.retry : undefined}
     onMatchGenerate={ready ? match.generate : undefined}

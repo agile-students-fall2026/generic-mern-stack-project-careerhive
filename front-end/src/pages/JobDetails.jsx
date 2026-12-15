@@ -1,11 +1,13 @@
 
 import { useState } from 'react'
+import { getJobLoginHref } from '../jobs/routes.js'
 import { formatJobDate, formatJobLocation, formatSponsorship, getApplicationHref } from '../jobs/formatters.js'
 import JobMatch from './JobMatch.jsx'
 import './JobDetails.css'
 import { PostItem } from './Discussion.jsx'
 
 export default function JobDetails({
+  signedOut = false,
   job, application, status = 'ready', onRetry, onSaveToTracker, onOpenAnalysis, onOpenDiscussion,
   matchResource, onMatchRetry, onMatchGenerate, onCompleteProfile, recentPosts = [],
 }) {
@@ -105,7 +107,9 @@ export default function JobDetails({
       </dl>
 
       <div className="job-actions">
-        {application ? (
+        {signedOut && !showSaveForm ? (
+          <a href={getJobLoginHref(job.id)}>Sign in to save</a>
+        ) : application ? (
           <a href={trackerHref}>In Tracker: {application.stage}</a>
         ) : <button
           type="button"
@@ -113,7 +117,7 @@ export default function JobDetails({
             setShowSaveForm(true)
             setSaveResult(null)
           }}
-          disabled={!onSaveToTracker}
+          disabled={!onSaveToTracker || showSaveForm}
           aria-describedby={actionsUnavailable ? 'job-action-availability' : undefined}
         >
           Save to Tracker
@@ -155,7 +159,7 @@ export default function JobDetails({
           />
 
           <div className="job-actions">
-            <button type="button" onClick={handleSave}>
+            <button type="button" onClick={handleSave} disabled={savePending}>
               Save
             </button>
 
