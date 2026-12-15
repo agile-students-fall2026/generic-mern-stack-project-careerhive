@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { publicDiscussion } from '../models/Discussion.js'
+import { discussionRequestHash, publicDiscussion } from '../models/Discussion.js'
 
 export function createMemoryDiscussionStore() {
   const records = JSON.parse(
@@ -14,6 +14,7 @@ export function createMemoryDiscussionStore() {
     async list({ jobId, topic, viewerId } = {}) {
       return records
         .filter(post =>
+          !post.deletedAt &&
           (jobId === undefined || post.jobId === jobId) &&
           (topic === undefined || post.topic === topic)
         )
@@ -32,12 +33,7 @@ export function createMemoryDiscussionStore() {
         : null
 
       if (existing) {
-        if (
-          existing.jobId !== input.jobId ||
-          existing.topic !== input.topic ||
-          existing.body !== input.body ||
-          existing.anonymous !== input.anonymous
-        ) {
+        if (existing.requestHash !== discussionRequestHash(input)) {
           const error = new Error('Duplicate request conflict.')
 
           error.code = 'DISCUSSION_REQUEST_CONFLICT'
@@ -45,11 +41,20 @@ export function createMemoryDiscussionStore() {
           throw error
         }
 
+        if (existing.deletedAt) {
+          const deleted = new Error('This post was deleted.')
+
+          deleted.code = 'DISCUSSION_DELETED'
+
+          throw deleted
+        }
+
         return publicDiscussion(existing, input.authorAccountId)
       }
 
       const record = {
         ...input,
+        requestHash: discussionRequestHash(input),
         id: 'post-' + randomUUID(),
         createdAt: new Date().toISOString(),
         author: input.anonymous ? 'Anonymous' : input.author,
@@ -61,25 +66,29 @@ export function createMemoryDiscussionStore() {
     },
 
     async findAuthor({ id, jobId }) {
-      const post = records.find(post => post.id === id && post.jobId === jobId)
+      const post = records.find(post => post.id === id && post.jobId === jobId && !post.deletedAt)
 
       return post && { accountId: String(post.authorAccountId ?? '') }
     },
 
     async update({ id, authorAccountId, topic, body }) {
       const post = records.find(post =>
-        post.id === id && post.authorAccountId === authorAccountId
+        post.id === id && post.authorAccountId === authorAccountId && !post.deletedAt
       )
 
       return post && publicDiscussion(Object.assign(post, { topic, body }), authorAccountId)
     },
 
     async remove({ id, authorAccountId }) {
-      const index = records.findIndex(post =>
-        post.id === id && post.authorAccountId === authorAccountId
+      const post = records.find(post =>
+        post.id === id && post.authorAccountId === authorAccountId && !post.deletedAt
       )
 
-      if (index !== -1) records.splice(index, 1)
+      if (post) {
+        post.deletedAt = new Date()
+        delete post.body
+        delete post.author
+      }
     },
   }
 }

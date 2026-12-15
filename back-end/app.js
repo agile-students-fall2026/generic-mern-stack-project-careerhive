@@ -275,6 +275,10 @@ app.use('/api/discussions', express.json(), async (req, res) => {
       })
     }
 
+    if (error.code === 'DISCUSSION_DELETED') {
+      return res.status(410).json({ error: 'This post was deleted.' })
+    }
+
     return res.status(503).json({
       error: 'Could not save discussion. Please try again.',
     })

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import { randomUUID } from 'node:crypto'
 import Discussion, {
+  discussionRequestHash,
   publicDiscussion,
 } from './models/Discussion.js'
 
@@ -19,7 +20,7 @@ export const mongoDiscussions = {
   async list({ jobId, topic, viewerId } = {}) {
     requireConnection()
 
-    const filter = {}
+    const filter = { deletedAt: null }
 
     if (jobId !== undefined) {
       filter.jobId = jobId
@@ -51,6 +52,7 @@ export const mongoDiscussions = {
         body: input.body,
         anonymous: input.anonymous,
         requestId: input.requestId,
+        requestHash: input.requestId ? discussionRequestHash(input) : undefined,
         createdAt: new Date(),
       })
 
@@ -64,16 +66,13 @@ export const mongoDiscussions = {
       const existing = await Discussion.findOne({
         authorAccountId: input.authorAccountId,
         requestId: input.requestId,
-      }).select('+authorAccountId').lean().exec()
+      }).select('+authorAccountId +requestHash +deletedAt').lean().exec()
 
       if (!existing) throw error
 
-      if (
-        existing.jobId !== input.jobId ||
-        existing.topic !== input.topic ||
-        existing.body !== input.body ||
-        existing.anonymous !== input.anonymous
-      ) {
+      const sent = existing.requestHash ?? discussionRequestHash(existing)
+
+      if (sent !== discussionRequestHash(input)) {
         const conflict = new Error(
           'This request ID has already been used.'
         )
@@ -83,6 +82,14 @@ export const mongoDiscussions = {
         throw conflict
       }
 
+      if (existing.deletedAt) {
+        const deleted = new Error('This post was deleted.')
+
+        deleted.code = 'DISCUSSION_DELETED'
+
+        throw deleted
+      }
+
       return publicDiscussion(existing, input.authorAccountId)
     }
   },
@@ -90,7 +97,7 @@ export const mongoDiscussions = {
   async findAuthor({ id, jobId }) {
     requireConnection()
 
-    const post = await Discussion.findOne({ id, jobId })
+    const post = await Discussion.findOne({ id, jobId, deletedAt: null })
       .select('+authorAccountId')
       .lean()
       .exec()
@@ -102,7 +109,7 @@ export const mongoDiscussions = {
     requireConnection()
 
     const post = await Discussion.findOneAndUpdate(
-      { id, authorAccountId },
+      { id, authorAccountId, deletedAt: null },
       { topic, body },
       { returnDocument: 'after', runValidators: true }
     ).select('+authorAccountId').lean().exec()
@@ -113,6 +120,20 @@ export const mongoDiscussions = {
   async remove({ id, authorAccountId }) {
     requireConnection()
 
-    await Discussion.deleteOne({ id, authorAccountId }).exec()
+    const post = await Discussion.findOne({ id, authorAccountId, deletedAt: null })
+      .select('+requestHash')
+      .lean()
+      .exec()
+
+    if (!post) return
+
+    // Keep the request ID and fingerprint so a late retry is refused; drop the text.
+    await Discussion.updateOne(
+      { _id: post._id, deletedAt: null },
+      {
+        $set: { deletedAt: new Date(), requestHash: post.requestHash ?? discussionRequestHash(post) },
+        $unset: { body: 1, author: 1 },
+      }
+    ).exec()
   },
 }

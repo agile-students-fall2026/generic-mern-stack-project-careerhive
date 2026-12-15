@@ -354,4 +354,38 @@ describe('discussion routes', () => {
       other.close()
     }
   })
+
+  it('keeps retry protection after a post is edited or deleted', async () => {
+    const agent = request.agent(app)
+
+    try {
+      const accounts = JSON.parse(
+        readFileSync(new URL('../data/accounts.json', import.meta.url))
+      )
+
+      await agent.post('/api/login').send(accounts[0])
+
+      const path = '/api/discussions/' + discussions[0].jobId
+      const input = { topic: 'Interview', body: 'Retry after change', anonymous: false, requestId: 'retry-after-change' }
+      const created = (await agent.post(path).send(input)).body
+      const postPath = path + '/' + created.id
+
+      const edited = (await agent.patch(postPath).send({ topic: 'Update', body: 'Edited text' })).body
+      const retryAfterEdit = await agent.post(path).send(input)
+      expect(retryAfterEdit).to.have.status(201)
+      expect(retryAfterEdit.body).to.deep.equal(edited)
+
+      expect(await agent.post(path).send({ ...input, body: 'Edited text' })).to.have.status(409)
+
+      expect(await agent.delete(postPath)).to.have.status(204)
+      const before = (await agent.get(path)).body
+      const retryAfterDelete = await agent.post(path).send(input)
+      expect(retryAfterDelete).to.have.status(410)
+      expect(retryAfterDelete.body).to.deep.equal({ error: 'This post was deleted.' })
+      expect((await agent.get(path)).body).to.deep.equal(before)
+      expect(before.some(post => post.id === created.id)).to.equal(false)
+    } finally {
+      agent.close()
+    }
+  })
 })
