@@ -2,6 +2,10 @@ export function getJobHref(id) {
   return `#/jobs/${encodeURIComponent(id)}`
 }
 
+export function getJobLoginHref(id) {
+  return `#/login?jobId=${encodeURIComponent(id)}`
+}
+
 export function parseJobRoute(hash) {
   const path = hash.replace(/^#/, '')
   if (path === '' || path === '/' || path === '/jobs') return { kind: 'browse' }
