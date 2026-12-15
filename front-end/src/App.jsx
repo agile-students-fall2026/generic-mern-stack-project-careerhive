@@ -146,12 +146,20 @@ function App() {
 
   const signedOutScreens = {
     '/welcome': <Welcome />,
-    '/login': <LogIn />,
+
     '/signup': <SignUp />,
     '/forgot-password': <PasswordRecovery key="request" />,
   }
   const queryStart = path.indexOf('?')
   const screen = queryStart === -1 ? path : path.slice(0, queryStart)
+  if (screen === '/login') {
+    const jobId = queryStart === -1 ? null : new URLSearchParams(path.slice(queryStart + 1)).get('jobId')
+    return (
+      <main className="app">
+        <LogIn key={path} jobHref={jobId ? getJobHref(jobId) : null} />
+      </main>
+    )
+  }
   if (screen === '/reset-password') {
     const token = queryStart === -1 ? null : new URLSearchParams(path.slice(queryStart + 1)).get('token')
     return <main className="app"><PasswordRecovery key={path} reset token={token} /></main>
