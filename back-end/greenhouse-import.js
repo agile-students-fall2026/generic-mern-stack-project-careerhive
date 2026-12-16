@@ -131,6 +131,24 @@ export async function previewGreenhouseJobs(fetchFeed = fetch, { sample = false 
   return { jobs, missing, empty, unconfirmedPay }
 }
 
+export function reviewedGreenhouseSnapshot(jobs) {
+  if (!Array.isArray(jobs)) throw new Error('Expected an array of reviewed Greenhouse jobs.')
+  const ids = new Set()
+  for (const job of jobs) {
+    const source = job?.source
+    if (source?.provider !== 'greenhouse' || !Number.isSafeInteger(source.postId) ||
+        !Object.hasOwn(selectedPosts, source.board) ||
+        !Object.hasOwn(selectedPosts[source.board], source.postId) ||
+        job.id !== `greenhouse:${source.board}:${source.postId}` ||
+        typeof source.lastCheckedAt !== 'string' || !Number.isFinite(Date.parse(source.lastCheckedAt)) ||
+        ids.has(job.id)) {
+      throw new Error('Snapshot contains an invalid, unreviewed or duplicate Greenhouse job.')
+    }
+    ids.add(job.id)
+  }
+  return jobs
+}
+
 export async function upsertGreenhouseJobs(jobs) {
   await Promise.all(jobs.map(job => new Job(job).validate()))
   await Job.createIndexes()
