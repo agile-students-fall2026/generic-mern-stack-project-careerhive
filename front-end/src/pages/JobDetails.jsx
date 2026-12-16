@@ -73,7 +73,7 @@ function ExpandableDescription({ preview, remainder }) {
 export default function JobDetails({
   signedOut = false, initialDraft, onSignInAgain,
   job, application, status = 'ready', onRetry, onSaveToTracker, onOpenAnalysis, onOpenDiscussion,
-  matchResource, onMatchRetry, onMatchGenerate, onCompleteProfile, recentPosts = [],
+  matchResource, matchNote, onMatchRetry, onMatchGenerate, onCompleteProfile, recentPosts = [],
 }) {
   // Issue #66: Save to Tracker form state
   const [showSaveForm, setShowSaveForm] = useState(Boolean(initialDraft))
@@ -286,6 +286,7 @@ export default function JobDetails({
         <JobMatch
           job={job}
           resource={matchResource}
+          note={matchNote}
           onRetry={onMatchRetry}
           onGenerate={onMatchGenerate}
           onCompleteProfile={onCompleteProfile}

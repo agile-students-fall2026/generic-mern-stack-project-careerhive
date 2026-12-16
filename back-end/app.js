@@ -15,7 +15,7 @@ import { extractResumeText, resumeFilename } from './resumeText.js'
 import { loadResume, loadResumeText, replaceResume } from './resumeStore.js'
 import { parseResumeText } from './resumeParse.js'
 import { discardResumeReview, loadResumeReview, reviewIsCurrent, sameTime, saveResumeReview } from './resumeReviewStore.js'
-import { analysisInput, generateAnalysis, readAnalysis } from './jobAnalysis.js'
+import { analysisInput, generateAnalysis, readAnalysis, skillMatch } from './jobAnalysis.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -552,7 +552,6 @@ app.use('/api/matches', async (req, res) => {
       return res.status(503).json(unavailable)
     }
     if (!saved || saved.id !== requested.id ||
-      ![saved.major, saved.graduationDate, saved.workAuthorization].every(value => typeof value === 'string' && value.trim()) ||
       !Array.isArray(saved.skills) || !saved.skills.length ||
       !saved.skills.every(skill => typeof skill === 'string' && skill.trim())) {
       return res.status(400).json(incomplete)
@@ -577,23 +576,24 @@ app.use('/api/matches', async (req, res) => {
   if (live) {
     const input = job && analysisInput(req.account.id, saved, jobId, job)
     if (!input) return res.status(404).json({ error: 'Match not found' })
+    const canAnalyze = input.evidence.requirements.length > 0 && input.evidence.score !== null
     try {
-      const result = await readAnalysis(input)
-      if (result) return res.json(result)
-      if (generate) {
-        const stillCurrent = async () => {
-          const [latestProfile, latestJob] = await Promise.all([
-            loadStoredProfile(req.account.email),
-            Job.findOne({ id: jobId }, projection).lean(),
-          ])
-          return latestProfile && latestJob
-            && analysisInput(req.account.id, latestProfile, jobId, latestJob)?.id === input.id
-        }
-        return res.json(await generateAnalysis(input, stillCurrent, req.app.locals.generateJobAnalysis))
+      if (!generate) {
+        const result = canAnalyze ? await readAnalysis(input) : null
+        return res.json(result ?? { ...skillMatch(input), source: 'skills', fitExplanation: [] })
       }
-      return res.status(404).json({
-        code: 'MATCH_NOT_GENERATED', error: 'Generate an analysis to see how your skills match this job.',
-      })
+      if (!canAnalyze) {
+        return res.status(404).json({ error: 'Detailed analysis is unavailable for this listing.' })
+      }
+      const stillCurrent = async () => {
+        const [latestProfile, latestJob] = await Promise.all([
+          loadStoredProfile(req.account.email),
+          Job.findOne({ id: jobId }, projection).lean(),
+        ])
+        return latestProfile && latestJob
+          && analysisInput(req.account.id, latestProfile, jobId, latestJob)?.id === input.id
+      }
+      return res.json(await generateAnalysis(input, stillCurrent, req.app.locals.generateJobAnalysis))
     } catch (error) {
       return res.status(error.status ?? 503).json({
         error: error.status ? error.message : 'Match analysis is unavailable. Try again.',

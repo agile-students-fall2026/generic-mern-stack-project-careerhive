@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { cancelResumeReview, getResume, getResumeReview, startResumeReview, uploadResume } from '../data/api.js'
+import AuthorizationNote from '../components/AuthorizationNote.jsx'
 import { useAppState } from '../data/useAppState.js'
 import './MyProfile.css'
 
@@ -269,6 +270,7 @@ function MyProfile() {
                 ) : null}
                 {uploading ? <p role="status">Uploading resume…</p> : null}
                 {notice ? <p role="status">{notice}</p> : null}
+                {notice ? <AuthorizationNote profile={profile} /> : null}
                 {uploadError ? <p role="alert">{uploadError}</p> : null}
             </section>
     

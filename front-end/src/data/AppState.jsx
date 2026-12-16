@@ -269,8 +269,7 @@ function AppState(props) {
   }
 
   const matchFor = useCallback(async (jobId, options) => {
-    if (!profile || !profile.major?.trim() || !profile.graduationDate?.trim()
-      || !profile.workAuthorization?.trim() || !profile.skills?.some((skill) => skill.trim())) {
+    if (!profile?.skills?.some((skill) => skill.trim())) {
       return { status: 'incomplete-profile' }
     }
     const version = profileVersion.current

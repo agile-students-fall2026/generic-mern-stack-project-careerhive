@@ -14,6 +14,7 @@ import SignUp from './pages/SignUp.jsx'
 import LogIn from './pages/LogIn.jsx'
 import PasswordRecovery from './pages/PasswordRecovery.jsx'
 import Menu from './components/Menu.jsx'
+import AuthorizationNote from './components/AuthorizationNote.jsx'
 import { useJobMatch, useJobMatches } from './jobs/useJobMatch.js'
 import ProfileSetup from './pages/ProfileSetup.jsx'
 import Home from './pages/Home.jsx'
@@ -26,6 +27,7 @@ function JobDetailsRoute({ jobId, appState, sessionExpired, ...props }) {
   return <JobDetails {...props}
     signedOut={ready && (!appState.profile?.email || sessionExpired)}
     matchResource={match.resource}
+    matchNote={<AuthorizationNote profile={appState.profile} />}
     onMatchRetry={ready ? match.retry : undefined}
     onMatchGenerate={ready ? match.generate : undefined}
   />

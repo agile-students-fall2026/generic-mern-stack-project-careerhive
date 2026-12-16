@@ -8,6 +8,7 @@ export function useJobMatch(jobId, { profile, status, message, matchFor }) {
     if (!jobId || status !== 'ready') return
     let controller
     let lastGenerated = false
+    let basicMatch
     function load(generate = lastGenerated, showLoading = true) {
       controller?.abort()
       controller = new AbortController()
@@ -16,11 +17,16 @@ export function useJobMatch(jobId, { profile, status, message, matchFor }) {
       const update = resource => {
         if (!signal.aborted) setSettled({ jobId, profile, resource })
       }
-      if (showLoading) update({ status: 'loading' })
+      if (showLoading) update({ status: 'loading', data: basicMatch })
       Promise.resolve().then(() => {
         if (!signal.aborted) return matchFor(jobId, { signal, generate })
-      }).then(update, error => update({
+      }).then(resource => {
+        if (signal.aborted) return
+        if (resource?.data?.source === 'skills') basicMatch = resource.data
+        update(resource)
+      }, error => update({
         status: 'error',
+        data: basicMatch,
         message: error.status ? error.message : 'Match analysis could not be loaded.',
       }))
     }
@@ -32,7 +38,7 @@ export function useJobMatch(jobId, { profile, status, message, matchFor }) {
     }
   }, [jobId, profile, status, matchFor])
 
-  // A new job, saved profile or retry hides the previous result before its request resolves.
+  // A new job or saved profile hides the previous result before its request resolves.
   const current = settled?.jobId === jobId && settled.profile === profile && status === 'ready'
   const resource = status === 'error'
     ? { status: 'error', message }

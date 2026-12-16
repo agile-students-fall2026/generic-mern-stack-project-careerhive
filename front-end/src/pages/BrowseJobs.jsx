@@ -2,6 +2,7 @@ import './BrowseJobs.css'
 import { useId, useState } from 'react'
 import { formatJobDate, formatJobLocation, formatMatchScore, formatSponsorship, formatWorkArrangement } from '../jobs/formatters.js'
 import { DEADLINES, DEFAULT_FILTERS, JOB_TYPES, filterJobs, getJobLocations, searchJobs, sortJobs } from '../jobs/browse.js'
+import AuthorizationNote from '../components/AuthorizationNote.jsx'
 import JobFilters from './JobFilters.jsx'
 
 function JobCard({ job, getJobHref, matchLabel }) {
@@ -142,6 +143,7 @@ export default function BrowseJobs({
           {incompleteProfile ? (
             <p><a href="#/profile/edit">Complete your profile</a> to see match scores.</p>
           ) : profile && <p>Recommended from your saved skills: {profile.skills.join(', ')}</p>}
+          {matches && <AuthorizationNote profile={profile} />}
           <ul className="job-list">
             {visibleJobs.map((job) => {
               const match = matches?.get(job.id)

@@ -2,40 +2,46 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { formatMatchScore } from '../jobs/formatters.js'
 import './JobMatch.css'
 
-export default function JobMatch({ job, resource, onRetry, onGenerate, onCompleteProfile }) {
+export default function JobMatch({ job, resource, note, onRetry, onGenerate, onCompleteProfile }) {
   // Changing jobs resets the local popup; same-job resource updates stay visible inside it.
-  return <MatchSummary key={job.id} job={job} resource={resource} onRetry={onRetry} onGenerate={onGenerate} onCompleteProfile={onCompleteProfile} />
+  return <MatchSummary key={job.id} job={job} resource={resource} note={note} onRetry={onRetry} onGenerate={onGenerate} onCompleteProfile={onCompleteProfile} />
 }
 
-function MatchSummary({ job, resource, onRetry, onGenerate, onCompleteProfile }) {
+function MatchSummary({ job, resource, note, onRetry, onGenerate, onCompleteProfile }) {
   const titleId = useId()
   const triggerRef = useRef(null)
   const summaryRef = useRef(null)
   const [isOpen, setIsOpen] = useState(false)
-  const data = resource.status === 'ready' && resource.data?.jobId === job.id ? resource.data : null
-  const canGenerate = resource.status === 'not-generated' && onGenerate
+  const data = resource.data?.jobId === job.id
+    && (resource.status === 'ready' || resource.data.source === 'skills') ? resource.data : null
+  const basic = data?.source === 'skills'
+  const hasEvidence = basic && data.score !== null && data.keyQualifications.length > 0
+  const canGenerate = (hasEvidence || resource.status === 'not-generated') && onGenerate
 
   function openAnalysis() {
     setIsOpen(true)
-    if (canGenerate) onGenerate()
+    if (canGenerate && resource.status !== 'loading') onGenerate()
   }
 
   return (
     <>
       <section ref={summaryRef} tabIndex={-1} className="job-match-section job-match-summary" aria-labelledby={titleId}>
         <div className="job-section-heading">
-          <h2 id={titleId}>AI Match</h2>
+          <h2 id={titleId}>Skills match</h2>
           {data && <span className="job-match">{formatMatchScore(data.score)}</span>}
         </div>
         {data || canGenerate ? (
           <>
             <p>{data ? data.summary || 'A match summary is not available for this listing.' : 'See how your saved skills match this job.'}</p>
-            <button ref={triggerRef} type="button" className="job-text-action" onClick={openAnalysis}>See full analysis</button>
+            {data && note}
+            {(!basic || canGenerate) && (
+              <button ref={triggerRef} type="button" className="job-text-action" onClick={openAnalysis}>See full analysis</button>
+            )}
           </>
         ) : <MatchState resource={resource} onRetry={onRetry} onCompleteProfile={onCompleteProfile} />}
       </section>
       {isOpen && (
-        <MatchAnalysis job={job} resource={resource} data={data} onRetry={onRetry}
+        <MatchAnalysis job={job} resource={resource} data={basic ? null : data} onRetry={onRetry}
           onCompleteProfile={onCompleteProfile} triggerRef={triggerRef} summaryRef={summaryRef} onClose={() => setIsOpen(false)} />
       )}
     </>

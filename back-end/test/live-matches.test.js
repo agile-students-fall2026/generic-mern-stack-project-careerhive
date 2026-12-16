@@ -47,11 +47,41 @@ describe('live job analysis', () => {
     await disconnectDatabase()
   })
 
-  it('returns a missing result without generating when a client looks up a job', async () => {
+  it('returns immediate skills coverage without calling the provider or saving an analysis', async () => {
+    app.locals.generateJobAnalysis = async () => { throw new Error('Unexpected provider call') }
     const response = await agent.post('/api/matches/brightspace-software-intern')
       .send({ profile, generate: false })
-    expect(response).to.have.status(404)
-    expect(response.body.code).to.equal('MATCH_NOT_GENERATED')
+    expect(response).to.have.status(200)
+    expect(response.body).to.include({ source: 'skills', score: 67, profileId: profile.id, profileRevision: profile.revision })
+    expect(response.body.missingSkills).to.deep.equal(['Git'])
+    expect(await SavedMatchResult.countDocuments({ 'result.profileId': profile.id })).to.equal(0)
+  })
+
+  it('scores a profile saved from a resume that has skills and no work authorization', async () => {
+    const complete = (await agent.get('/api/profile')).body
+    try {
+      const parsed = await agent.post('/api/profile').send({ ...complete, graduationDate: '', workAuthorization: '' })
+      const saved = { id: parsed.body.id, revision: parsed.body.revision }
+      const basic = await agent.post('/api/matches/brightspace-software-intern').send({ profile: saved, generate: false })
+      expect(basic).to.have.status(200)
+      expect(basic.body).to.include({ source: 'skills', score: 67 })
+    } finally {
+      const current = (await agent.get('/api/profile')).body
+      const restored = await agent.post('/api/profile').send({ ...complete, revision: current.revision })
+      profile = { id: restored.body.id, revision: restored.body.revision }
+    }
+  })
+
+  it('scores a listing with skills and no qualification text, and leaves unscorable jobs unknown', async () => {
+    const path = '/api/matches/brightspace-software-intern'
+    catalog.catalog[0].requirements = []
+    const basic = await agent.post(path).send({ profile, generate: false })
+    expect(basic.body).to.include({ source: 'skills', score: 67 })
+    expect(await agent.post(path).send({ profile, generate: true })).to.have.status(404)
+
+    delete catalog.catalog[0].match.skillWeights
+    const unknown = await agent.post(path).send({ profile, generate: false })
+    expect(unknown.body).to.include({ source: 'skills', score: null })
   })
 
   it('keeps a regular account on its personal analysis when local demo mode is enabled', async () => {
@@ -66,9 +96,9 @@ describe('live job analysis', () => {
       return { fit: [] }
     }
     try {
-      const missing = await agent.post(path).send({ profile, generate: false })
-      expect(missing).to.have.status(404)
-      expect(missing.body.code).to.equal('MATCH_NOT_GENERATED')
+      const basic = await agent.post(path).send({ profile, generate: false })
+      expect(basic).to.have.status(200)
+      expect(basic.body).to.include({ source: 'skills', score: 67 })
       expect(calls).to.equal(0)
 
       const generated = await agent.post(path).send({ profile, generate: true })
@@ -109,8 +139,7 @@ describe('live job analysis', () => {
     expect(calls).to.equal(1)
     catalog.catalog[0].requirements.push('Able to write unit tests.')
     const lookup = await agent.post(path).send({ profile, generate: false })
-    expect(lookup).to.have.status(404)
-    expect(lookup.body.code).to.equal('MATCH_NOT_GENERATED')
+    expect(lookup.body).to.include({ source: 'skills', score: 67 })
   })
 
   it('rejects unsupported evidence without saving it', async () => {
@@ -120,7 +149,8 @@ describe('live job analysis', () => {
     ] })
     const invalid = await agent.post(path).send({ profile, generate: true })
     expect(invalid).to.have.status(502)
-    expect(await agent.post(path).send({ profile, generate: false })).to.have.status(404)
+    const lookup = await agent.post(path).send({ profile, generate: false })
+    expect(lookup.body.source).to.equal('skills')
   })
 
   it('sends only scoring evidence and retries after the provider rejects a request', async () => {
@@ -145,7 +175,8 @@ describe('live job analysis', () => {
     const path = '/api/matches/brightspace-software-intern'
     try {
       expect(await agent.post(path).send({ profile, generate: true })).to.have.status(503)
-      expect(await agent.post(path).send({ profile, generate: false })).to.have.status(404)
+      const lookup = await agent.post(path).send({ profile, generate: false })
+      expect(lookup.body).to.include({ source: 'skills', score: 67 })
       expect(transport.mock.callCount()).to.equal(1)
       expect(await agent.post(path).send({ profile, generate: true })).to.have.status(200)
       expect(transport.mock.callCount()).to.equal(2)
@@ -163,7 +194,8 @@ describe('live job analysis', () => {
       return { fit: [] }
     }
     expect(await agent.post(path).send({ profile, generate: true })).to.have.status(409)
-    expect(await agent.post(path).send({ profile, generate: false })).to.have.status(404)
+    const lookup = await agent.post(path).send({ profile, generate: false })
+    expect(lookup.body.source).to.equal('skills')
   })
 
   it('keeps saved results private and available after reconnecting to MongoDB', async () => {
@@ -197,8 +229,7 @@ describe('live job analysis', () => {
       expect(await other.post(path).send({ profile, generate: false })).to.have.status(400)
       const otherProfile = { id: saved.body.id, revision: saved.body.revision }
       const lookup = await other.post(path).send({ profile: otherProfile, generate: false })
-      expect(lookup).to.have.status(404)
-      expect(lookup.body.code).to.equal('MATCH_NOT_GENERATED')
+      expect(lookup.body).to.include({ source: 'skills', profileId: otherProfile.id, score: 67 })
     } finally {
       other.close()
       await Profile.deleteOne({ accountEmail: otherEmail })
