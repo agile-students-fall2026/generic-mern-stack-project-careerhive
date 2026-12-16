@@ -1,0 +1,58 @@
+name: Refresh Greenhouse catalog
+
+on:
+  schedule:
+    - cron: '17 10 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: careerhive-greenhouse-refresh
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Export the reviewed Greenhouse catalog
+        working-directory: back-end
+        run: |
+          if [[ -f package-lock.json ]]; then
+            npm ci --omit=dev --no-audit --no-fund
+          else
+            npm install --omit=dev --no-package-lock --no-audit --no-fund
+          fi
+          node scripts/import-greenhouse-jobs.js --export > "$RUNNER_TEMP/greenhouse-jobs.json"
+      - name: Refresh the catalog on the Droplet
+        env:
+          DROPLET_HOST: ${{ vars.DROPLET_HOST }}
+          DROPLET_USER: ${{ vars.DROPLET_USER }}
+          DROPLET_APP_DIR: ${{ vars.DROPLET_APP_DIR }}
+          DROPLET_SSH_KEY: ${{ secrets.DROPLET_SSH_KEY }}
+          DROPLET_KNOWN_HOSTS: ${{ secrets.DROPLET_KNOWN_HOSTS }}
+        run: |
+          : "${DROPLET_HOST:?Set the production Droplet host}"
+          : "${DROPLET_USER:?Set the production deployment account}"
+          : "${DROPLET_APP_DIR:?Set the production checkout directory}"
+          : "${DROPLET_SSH_KEY:?Set the production deployment key}"
+          : "${DROPLET_KNOWN_HOSTS:?Set the verified Droplet host key}"
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$DROPLET_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DROPLET_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          printf -v remote_command 'cd -- %q && bash .github/scripts/apply-greenhouse-refresh.sh %q' "$DROPLET_APP_DIR" "$GITHUB_SHA"
+          ssh -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -i "$ssh_dir/key" -l "$DROPLET_USER" -- "$DROPLET_HOST" "$remote_command" \
+            < "$RUNNER_TEMP/greenhouse-jobs.json"

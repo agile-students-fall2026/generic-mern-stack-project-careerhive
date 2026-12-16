@@ -1,7 +1,7 @@
 import { expect } from 'chai'
 import { connectDatabase, disconnectDatabase } from '../db.js'
 import { descriptionMetadata, descriptionParagraphs } from '../greenhouse-description.js'
-import { previewGreenhouseJobs, upsertGreenhouseJobs } from '../greenhouse-import.js'
+import { previewGreenhouseJobs, reviewedGreenhouseSnapshot, upsertGreenhouseJobs } from '../greenhouse-import.js'
 import Job from '../models/Job.js'
 
 const analyst = {
@@ -139,13 +139,29 @@ describe('Greenhouse pilot import', () => {
     }
   })
 
+  it('accepts exported reviewed jobs and rejects invalid snapshots', async () => {
+    const { jobs } = await previewGreenhouseJobs(board([analyst, engineer]))
+    const exported = JSON.parse(JSON.stringify(jobs))
+    expect(reviewedGreenhouseSnapshot(exported)).to.deep.equal(exported)
+    const [reviewed] = exported
+    expect(() => reviewedGreenhouseSnapshot({})).to.throw('Expected an array')
+    for (const input of [
+      [...exported, reviewed],
+      [{ ...reviewed, source: { ...reviewed.source, lastCheckedAt: 'yesterday' } }],
+      [{ ...reviewed, id: 'greenhouse:stripe:1', source: { ...reviewed.source, postId: 1 } }],
+    ]) {
+      expect(() => reviewedGreenhouseSnapshot(input)).to.throw(/invalid, unreviewed or duplicate/)
+    }
+  })
+
   it('refreshes stable records and keeps posts missing from a later feed', async () => {
     await connectDatabase({ test: true })
     const filter = { id: { $in: [analystId, engineerId] } }
     try {
       await Job.deleteMany(filter)
       const first = await previewGreenhouseJobs(board([analyst, engineer]))
-      expect(await upsertGreenhouseJobs(first.jobs)).to.deep.equal({ inserted: 2, refreshed: 0 })
+      const snapshot = reviewedGreenhouseSnapshot(JSON.parse(JSON.stringify(first.jobs)))
+      expect(await upsertGreenhouseJobs(snapshot)).to.deep.equal({ inserted: 2, refreshed: 0 })
       const original = await Job.findOne({ id: analystId }).lean()
       const second = await previewGreenhouseJobs(board([{
         ...analyst, title: 'Updated Analyst Intern', application_deadline: null, content: '<p>Write reports.</p>',

@@ -120,3 +120,9 @@ The CI workflow deploys the tested commit after both suites pass on a push to `m
 Create a `production` GitHub Actions environment restricted to `master`. Set its `DROPLET_SSH_KEY` secret to a dedicated deployment private key and its `DROPLET_KNOWN_HOSTS` secret to the verified Droplet SSH host entry. Add the corresponding public key to the deployment account's `~/.ssh/authorized_keys`. Keep `back-end/.env` on the Droplet.
 
 The server builds before restarting PM2. It restores the previous checkout and build if the new process fails its health or catalog check. Use the existing database seed commands when a release changes the seed data.
+
+## Daily Greenhouse refresh
+
+The **Refresh Greenhouse catalog** workflow runs daily at 10:17 UTC on `master` and can also be run manually from Actions. It uses the existing production deployment variables and SSH secrets. The runner fetches the reviewed postings from the configured boards. The Droplet applies the resulting records using its existing MongoDB connection settings, without rebuilding or restarting the app.
+
+A failed fetch stops the run before the database is written. Missing or empty postings retain their last successful records. If deployment changed the Droplet's commit during the refresh, run it again once deployment finishes.
