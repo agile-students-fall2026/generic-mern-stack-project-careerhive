@@ -61,8 +61,8 @@ function StageSection({
     )
     .sort((a, b) => {
       if (sortBy === "deadline") {
-        const aJob = getJobForApplication(a, jobs)
-        const bJob = getJobForApplication(b, jobs)
+        const aJob = getJobForApplication(a, jobs) ?? a.listing
+        const bJob = getJobForApplication(b, jobs) ?? b.listing
 
         const aDeadline = aJob?.deadline
           ? new Date(aJob.deadline).getTime()
@@ -104,11 +104,8 @@ function StageSection({
       </h3>
 
       {visibleApplications.map((application) => {
-        const job = getJobForApplication(application, jobs)
-
-        if (!job) {
-          return null
-        }
+        const activeJob = getJobForApplication(application, jobs)
+        const job = activeJob ?? application.listing ?? {}
 
         const latestHistory =
           application.history[
@@ -129,13 +126,14 @@ function StageSection({
               )}
 
               <div className="tracker-card-identity">
-                <h4>{job.title}</h4>
+                <h4>{job.title || "Unknown job"}</h4>
                 <p className="tracker-card-company">
-                  {job.company}
+                  {job.company || "Unknown company"}
                 </p>
               </div>
             </div>
 
+            {!activeJob && <p>Listing unavailable</p>}
             <p className="tracker-card-stage">
               Stage: {application.stage}
             </p>

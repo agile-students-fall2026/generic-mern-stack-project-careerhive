@@ -311,8 +311,8 @@ function trackerUnavailable(res) {
 }
 
 function publicApplication(doc) {
-  const { id, jobId, stage, note, updatedAt, history } = doc.toObject()
-  return { id, jobId, stage, note, updatedAt, history }
+  const { id, jobId, stage, note, updatedAt, history, listing } = doc.toObject()
+  return { id, jobId, stage, note, updatedAt, history, listing }
 }
 
 app.post('/api/applications', express.json(), async (req, res) => {
@@ -333,8 +333,10 @@ app.post('/api/applications', express.json(), async (req, res) => {
     return res.status(400).json({ error: 'Invalid application data' })
   }
 
+  let listing
   try {
-    if (!(await Job.exists({ id: jobId }))) return res.status(400).json({ error: 'Invalid application data' })
+    listing = await Job.findOne({ id: jobId }, 'title company applicationUrl deadline -_id').lean()
+    if (!listing) return res.status(400).json({ error: 'Invalid application data' })
   } catch {
     return catalogUnavailable(res)
   }
@@ -353,6 +355,7 @@ app.post('/api/applications', express.json(), async (req, res) => {
       id: 'application-' + randomUUID(),
       ownerEmail,
       jobId,
+      listing,
       stage,
       note,
       updatedAt: at,
@@ -498,7 +501,7 @@ app.use('/api/applications', async (req, res) => {
       : res.status(404).json({ error: 'Application not found' })
   }
   if (!databaseReady()) return trackerUnavailable(res)
-  const fields = { _id: 0, id: 1, jobId: 1, stage: 1, note: 1, updatedAt: 1, history: 1 }
+  const fields = { _id: 0, id: 1, jobId: 1, stage: 1, note: 1, updatedAt: 1, history: 1, listing: 1 }
   try {
     if (isCollection) {
       return res.json(await Application.find({ ownerEmail: req.account.email }, fields).sort({ _id: 1 }).lean())

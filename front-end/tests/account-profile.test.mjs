@@ -469,6 +469,36 @@ test('signing back in restores tracked jobs and their Home calendar deadlines', 
   }
 })
 
+test('Tracker reopens the saved application after its listing disappears', async () => {
+  const job = database.catalog.find(job => job.id === 'coffee-design-intern')
+  const index = database.catalog.indexOf(job)
+  await mount()
+  await waitFor(() => state.status === 'ready')
+  await act(async () => {
+    await state.signUp({ name: 'Retained Listing', email: 'retain-listing@example.test', password: 'demo-password' })
+    await state.addApplication(job.id, 'Applied', 'Keep this note')
+  })
+  const [saved] = state.applications
+  database.catalog.splice(index, 1)
+  try {
+    await act(async () => root.unmount())
+    const { createRoot } = await import('react-dom/client')
+    root = createRoot(document.getElementById('root'))
+    window.location.hash = '#/tracker'
+    await mount()
+    await waitFor(() => document.querySelector('.tracker-card'))
+    assert.match(document.querySelector('.tracker-card').textContent, /Product Design Intern.*Listing unavailable.*Applied/)
+    await click('View Details')
+    await waitFor(() => document.querySelector('.application-details'))
+    assert.equal(state.applications[0].id, saved.id)
+    assert.equal(document.querySelector('.application-details textarea').value, 'Keep this note')
+    assert.equal(document.querySelector('.application-job a').href, job.applicationUrl)
+    assert.match(document.querySelector('.application-details').textContent, /Stage History.*Applied/)
+  } finally {
+    database.catalog.splice(index, 0, job)
+  }
+})
+
 test('account switching clears applications and rejects stale writes', async () => {
   await mount()
   await waitFor(() => state.status === 'ready')
