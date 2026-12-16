@@ -32,13 +32,14 @@ function normalizePost(board, post, detail, selection, lastCheckedAt) {
   const id = `greenhouse:${board.token}:${post.id}`
   const description = [detail.content, post.content].map(descriptionParagraphs)
     .find(paragraphs => /[\p{L}\p{N}]/u.test(paragraphs.join(''))) ?? []
-  const { requirements = [], skillWeights, location = listedLocation, jobType = 'internship', workArrangement = 'unknown', payUnit } = selection ?? {}
+  const { requirements = [], skillWeights, location = listedLocation, jobType = 'internship',
+    experienceLevel = 'new-graduate', workArrangement = 'unknown', payUnit } = selection ?? {}
   const { workAuthorization, pay } = descriptionMetadata(description, detail.pay_input_ranges)
   const postedAt = listingDay(detail.first_published ?? post.first_published)
   const deadline = listingDay(Object.hasOwn(detail, 'application_deadline') ? detail.application_deadline : post.application_deadline)
   return {
     id, title, location, company: board.company, applicationUrl: url.href,
-    description, requirements, workArrangement,
+    description, requirements, experienceLevel, workArrangement,
     source: { provider: 'greenhouse', board: board.token, postId: post.id, lastCheckedAt },
     ...(selection && { jobType }),
     ...(postedAt && { postedAt }),

@@ -1,12 +1,13 @@
 import './BrowseJobs.css'
 import { useId, useState } from 'react'
-import { formatJobDate, formatJobLocation, formatMatchScore, formatSponsorship, formatWorkArrangement } from '../jobs/formatters.js'
+import { formatExperienceLevel, getExperienceLevel, formatJobDate, formatJobLocation, formatMatchScore, formatSponsorship, formatWorkArrangement } from '../jobs/formatters.js'
 import { DEADLINES, DEFAULT_FILTERS, JOB_TYPES, filterJobs, getJobLocations, searchJobs, sortJobs } from '../jobs/browse.js'
 import AuthorizationNote from '../components/AuthorizationNote.jsx'
 import JobFilters from './JobFilters.jsx'
 
 function JobCard({ job, getJobHref, matchLabel }) {
   const deadline = formatJobDate(job.deadline)
+  const experience = formatExperienceLevel(getExperienceLevel(job))
   const sponsorship = formatSponsorship(job.sponsorsVisa)
 
   return (
@@ -25,6 +26,7 @@ function JobCard({ job, getJobHref, matchLabel }) {
         <div className="job-card-facts">
           <span className="job-match">{matchLabel}</span>
           <span>{sponsorship}</span>
+          {experience && <span>{experience}</span>}
           {deadline
             ? <time dateTime={job.deadline}>Due {deadline}</time>
             : <span>Deadline not listed</span>}
@@ -54,6 +56,10 @@ export default function BrowseJobs({
   for (const arrangement of filters.workArrangements ?? []) chips.push({
     key: `arrangement-${arrangement}`, label: formatWorkArrangement(arrangement),
     remove: () => onFiltersChange({ ...filters, workArrangements: filters.workArrangements.filter((value) => value !== arrangement) }),
+  })
+  for (const level of filters.experienceLevels ?? []) chips.push({
+    key: `experience-${level}`, label: formatExperienceLevel(level),
+    remove: () => onFiltersChange({ ...filters, experienceLevels: filters.experienceLevels.filter(value => value !== level) }),
   })
   if (filters.sponsorsOnly) chips.push({
     key: 'sponsorship', label: 'Sponsors visas', remove: () => onFiltersChange({ ...filters, sponsorsOnly: false }),

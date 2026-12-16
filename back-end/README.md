@@ -164,3 +164,5 @@ The frontend retains failed drafts and reuses request identifiers when retrying 
 - `NODE_ENV=test npm run db:discussion-check`
 
 The integration check verifies authenticated posting, anonymous privacy, concurrent retry protection, topic filtering, and persistence across Express restarts. Temporary integration-test records are removed after verification.
+
+After deploying the experience-level filter, run `npm run db:seed` once against the intended database. It updates the sample listings and fills the new level for existing Greenhouse internship and entry-level records while retaining their IDs. The Senior option is represented by a fictional sample.

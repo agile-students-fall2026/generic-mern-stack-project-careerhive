@@ -24,6 +24,7 @@ const listingFields = {
   description: [String],
   requirements: [String],
   jobType: String,
+  experienceLevel: { type: String, enum: ['new-graduate', 'junior', 'senior'], default: 'new-graduate' },
   logoUrl: String,
   applicationUrl: String,
   source: sourceSchema,

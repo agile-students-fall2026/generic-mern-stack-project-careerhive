@@ -18,5 +18,10 @@ export async function seedJobCatalog() {
     if (omittedFields.length) update.$unset = Object.fromEntries(omittedFields.map(field => [field, 1]))
     await Job.updateOne({ id }, update, { upsert: true, runValidators: true })
   }
+  await Job.updateMany({
+    'source.provider': 'greenhouse',
+    jobType: { $in: ['internship', 'entry-level'] },
+    experienceLevel: { $exists: false },
+  }, { $set: { experienceLevel: 'new-graduate' } })
   return jobs.length
 }

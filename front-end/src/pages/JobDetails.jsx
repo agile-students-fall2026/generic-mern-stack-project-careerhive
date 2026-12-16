@@ -1,7 +1,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { getJobLoginHref } from '../jobs/routes.js'
-import { formatJobDate, formatJobLocation, formatSponsorship, getApplicationHref } from '../jobs/formatters.js'
+import { formatExperienceLevel, getExperienceLevel, formatJobDate, formatJobLocation, formatSponsorship, getApplicationHref } from '../jobs/formatters.js'
 import JobMatch from './JobMatch.jsx'
 import './JobDetails.css'
 import { PostItem } from './Discussion.jsx'
@@ -161,6 +161,7 @@ export default function JobDetails({
       {imported ? 'View full listing and apply' : 'Apply on Company Site'}
     </a>
   ) : <p>Application link unavailable</p>
+  const experience = formatExperienceLevel(getExperienceLevel(job))
   const trackerHref = application ? `#/tracker?application=${encodeURIComponent(application.id)}` : null
   const actionsUnavailable = (!application && !onSaveToTracker) || (!matchResource && !onOpenAnalysis) || !onOpenDiscussion
 
@@ -179,6 +180,7 @@ export default function JobDetails({
       </header>
 
       <dl className="job-metadata">
+        {experience && <div><dt>Experience level</dt><dd>{experience}</dd></div>}
         {imported && <div><dt>Source</dt><dd>Greenhouse</dd></div>}
         {imported && lastCheckedAt && (
           <div><dt>Last checked</dt><dd>{lastCheckedAt}</dd></div>

@@ -219,5 +219,28 @@
       "Browser testing": 25,
       "Accessibility": 15
     }
+  },
+  {
+    "jobId": "northstar-quality-senior",
+    "profileId": "profile-myra",
+    "profileRevision": 1,
+    "score": 33,
+    "summary": "The demo profile lists JavaScript, one of the listed skills.",
+    "fitExplanation": [
+      "The demo profile lists JavaScript."
+    ],
+    "missingSkills": [
+      "Browser testing",
+      "Accessibility"
+    ],
+    "keyQualifications": [
+      "Five years of software quality engineering experience.",
+      "Experience leading browser testing with JavaScript and accessibility testing."
+    ],
+    "skillWeights": {
+      "JavaScript": 1,
+      "Browser testing": 1,
+      "Accessibility": 1
+    }
   }
 ]

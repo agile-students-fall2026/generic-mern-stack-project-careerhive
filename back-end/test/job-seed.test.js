@@ -12,6 +12,14 @@ describe('job catalog seed', () => {
     const unrelated = { id: 'other-job', title: 'Other job' }
     const records = new Map([[existing.id, existing], [legacyEntry.id, legacyEntry], [unrelated.id, unrelated]])
     const createIndex = mock.method(Job.collection, 'createIndex', async () => 'id_1')
+    const backfill = mock.method(Job.collection, 'updateMany', async (filter, update) => {
+      expect(filter).to.deep.equal({
+        'source.provider': 'greenhouse',
+        jobType: { $in: ['internship', 'entry-level'] },
+        experienceLevel: { $exists: false },
+      })
+      expect(update).to.deep.equal({ $set: { experienceLevel: 'new-graduate' } })
+    })
     const update = mock.method(Job.collection, 'updateOne', async ({ id }, { $set, $unset }, { upsert }) => {
       expect(upsert).to.equal(true)
       const previous = records.get(id)
@@ -31,6 +39,7 @@ describe('job catalog seed', () => {
       expect(records.get(existing.id)).to.include({ deadline: '2027-01-13', sourceNote: 'Keep this', workArrangement: 'hybrid' })
       expect(Object.fromEntries(records.get(existing.id).match.skillWeights)).to.deep.equal({ React: 46, Python: 46, Git: 8 })
       expect(records.get(jobs.at(-1).id)).to.include({ deadline: null, workArrangement: 'remote' })
+      expect([...new Set(jobs.map(job => job.experienceLevel))]).to.have.members(['new-graduate', 'junior', 'senior'])
       for (const { id } of jobs) {
         expect(records.get(id).location).to.match(/\S/)
         expect(records.get(id).workArrangement).to.be.oneOf(['remote', 'hybrid', 'on-site'])
@@ -39,6 +48,7 @@ describe('job catalog seed', () => {
     } finally {
       createIndex.mock.restore()
       update.mock.restore()
+      backfill.mock.restore()
     }
   })
 })
