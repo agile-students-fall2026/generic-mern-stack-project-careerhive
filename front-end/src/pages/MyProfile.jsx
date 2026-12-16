@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cancelResumeReview, getResume, getResumeReview, startResumeReview, uploadResume } from '../data/api.js'
 import AuthorizationNote from '../components/AuthorizationNote.jsx'
 import { useAppState } from '../data/useAppState.js'
@@ -45,6 +45,32 @@ function reviewDraft(review, profile) {
     }
 }
 
+function QuotaDialog({ message, triggerRef, onClose }) {
+    const dialogRef = useRef(null)
+
+    useEffect(() => {
+        const dialog = dialogRef.current
+        const trigger = triggerRef.current
+        dialog.showModal()
+        return () => {
+            dialog.close()
+            trigger?.focus()
+        }
+    }, [triggerRef])
+
+    return (
+        <dialog className="application-dialog" ref={dialogRef} aria-labelledby="quota-dialog-title"
+            onCancel={(event) => { event.preventDefault(); onClose() }}>
+            <h2 id="quota-dialog-title">Resume parsing is temporarily unavailable</h2>
+            <p>{message}</p>
+            <div className="application-actions">
+                <button className="ui-button" type="button" onClick={() => { window.location.hash = '#/profile/edit' }}>Edit Profile</button>
+                <button className="ui-button ui-button-secondary" type="button" onClick={onClose}>Close</button>
+            </div>
+        </dialog>
+    )
+}
+
 function MyProfile() {
     const appState = useAppState()
     const profile = appState.profile
@@ -56,6 +82,8 @@ function MyProfile() {
     const [edits, setEdits] = useState(null)
     const [notice, setNotice] = useState('')
     const [uploadError, setUploadError] = useState('')
+    const [quotaMessage, setQuotaMessage] = useState('')
+    const reviewButtonRef = useRef(null)
     const draft = edits || (review && profile ? reviewDraft(review, profile) : null)
     const sourceExcerpts = review ? [...new Set([
         ...reviewFields.map(([name]) => review[name].evidence),
@@ -106,7 +134,8 @@ function MyProfile() {
             setReview(await startResumeReview())
             setEdits(null)
         } catch (error) {
-            setUploadError(error.message)
+            if (error.code === 'AI_QUOTA_EXCEEDED') setQuotaMessage(error.message)
+            else setUploadError(error.message)
         } finally {
             setReviewing(false)
         }
@@ -226,7 +255,7 @@ function MyProfile() {
                     <div className="profile-resume-actions">
                         <button className="ui-button" type="submit" disabled={!file || uploading}>Upload resume</button>
                         {resume ? (
-                            <button className="ui-button ui-button-secondary" type="button" onClick={onReview} disabled={reviewing || uploading}>
+                            <button ref={reviewButtonRef} className="ui-button ui-button-secondary" type="button" onClick={onReview} disabled={reviewing || uploading}>
                                 Review resume fields
                             </button>
                         ) : null}
@@ -272,6 +301,9 @@ function MyProfile() {
                 {notice ? <p role="status">{notice}</p> : null}
                 {notice ? <AuthorizationNote profile={profile} /> : null}
                 {uploadError ? <p role="alert">{uploadError}</p> : null}
+                {quotaMessage ? (
+                    <QuotaDialog message={quotaMessage} triggerRef={reviewButtonRef} onClose={() => setQuotaMessage('')} />
+                ) : null}
             </section>
     
             <a className="ui-button profile-edit" href="#/profile/edit">Edit Profile</a>

@@ -1,3 +1,5 @@
+import { throwIfQuotaExceeded } from './geminiQuota.js'
+
 const fieldSchema = {
     type: 'OBJECT',
     properties: {
@@ -99,7 +101,10 @@ async function callGemini(text) {
     } catch {
         throw unavailable('Resume review is unavailable. Try again or edit your profile.', 502)
     }
-    if (!response.ok) throw unavailable('Resume review is unavailable. Try again or edit your profile.', 502)
+    if (!response.ok) {
+        await throwIfQuotaExceeded(response)
+        throw unavailable('Resume review is unavailable. Try again or edit your profile.', 502)
+    }
     const body = await response.json().catch(() => null)
     const candidate = body?.candidates?.[0]
     if (candidate?.finishReason === 'MAX_TOKENS') {
