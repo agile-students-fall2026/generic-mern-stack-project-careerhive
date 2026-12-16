@@ -1,5 +1,12 @@
 import mongoose from 'mongoose'
 
+const sourceSchema = new mongoose.Schema({
+  provider: String,
+  board: String,
+  postId: Number,
+  lastCheckedAt: Date,
+}, { _id: false })
+
 const listingFields = {
   id: { type: String, required: true, unique: true },
   title: { type: String, required: true },
@@ -19,6 +26,7 @@ const listingFields = {
   jobType: String,
   logoUrl: String,
   applicationUrl: String,
+  source: sourceSchema,
 }
 
 const matchSchema = new mongoose.Schema({
