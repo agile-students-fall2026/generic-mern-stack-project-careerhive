@@ -1,35 +1,215 @@
 {
-  "8194291": {
-    "requirements": [
-      "Pursuing a quantitative degree with expected graduation in December 2027 or spring or summer 2028.",
-      "Experience with SQL, AI tools for analysis or coding, and collaboration across teams."
-    ],
-    "skillWeights": { "SQL": 34, "AI tools": 33, "Collaboration": 33 },
-    "pay": {
-      "label": "USD 130,000–169,000 annual U.S. base salary",
-      "wording": "The annual US base salary range for this role is $130,000 - $169,000."
+  "stripe": {
+    "8194291": {
+      "requirements": [
+        "Pursuing a quantitative degree such as Data Analytics or Statistics, graduating in December 2027 or spring or summer 2028.",
+        "Experience with SQL.",
+        "Experience writing and debugging data pipelines is preferred."
+      ],
+      "skillWeights": { "SQL": 34, "Statistics": 33, "Data pipelines": 33 },
+      "pay": {
+        "label": "USD 130,000–169,000 annual U.S. base salary",
+        "wording": "The annual US base salary range for this role is $130,000 - $169,000."
+      }
+    },
+    "8128745": {
+      "requirements": [
+        "Pursuing a degree in computer science, math, or a related field.",
+        "Programming experience from projects or classwork. Teams work mostly in Ruby, Java, JavaScript, Go, and Scala, and new languages can be learned."
+      ],
+      "skillWeights": { "JavaScript": 34, "Java": 33, "Ruby": 33 },
+      "pay": {
+        "label": "USD 123,500 annual U.S. base salary",
+        "wording": "The annual US base salary range for this role is $123,500 - $123,500."
+      }
+    },
+    "8332681": {
+      "requirements": [
+        "Pursuing a degree in a design-related field such as UX/UI, Interaction Design, or HCI.",
+        "Some experience with design programs such as Figma or Canva.",
+        "Experience designing user flows and a strong understanding of user-centered design."
+      ],
+      "skillWeights": { "Figma": 34, "User flows": 33, "User-centered design": 33 },
+      "pay": {
+        "label": "USD 119,600 annual U.S. base salary",
+        "wording": "The annual US base salary range for this role is $119,600 - $119,600."
+      }
+    },
+    "8128744": {
+      "requirements": [
+        "A degree in computer science or a directly related field by summer 2027, or equivalent experience.",
+        "Programming experience from projects or classwork. Teams work mostly in Java, Ruby, JavaScript, Scala, and Go, and new languages can be learned."
+      ],
+      "skillWeights": { "JavaScript": 34, "Java": 33, "Go": 33 },
+      "jobType": "entry-level",
+      "pay": {
+        "label": "USD 122,100–134,400 annual U.S. base salary",
+        "wording": "The annual US base salary range for this role is $122,100 - $134,400."
+      }
     }
   },
-  "8128745": {
-    "requirements": [
-      "Studying computer science, mathematics, or a related field.",
-      "Programming practice, collaboration on team projects, and critical review of work produced with AI tools."
-    ],
-    "skillWeights": { "Programming": 34, "Collaboration": 33, "AI tools": 33 },
-    "pay": {
-      "label": "USD 123,500 annual U.S. base salary",
-      "wording": "The annual US base salary range for this role is $123,500 - $123,500."
+  "figma": {
+    "6180005004": {
+      "payUnit": "per hour",
+      "requirements": [
+        "A demonstrated baseline in visual design or interaction design.",
+        "An ability to express ideas through prototyping and code."
+      ],
+      "skillWeights": { "Visual design": 34, "Interaction design": 33, "Prototyping": 33 }
+    },
+    "6143238004": {
+      "payUnit": "per hour",
+      "requirements": [
+        "Experience writing clean code in a general-purpose language such as C++, JavaScript, Python, or Java.",
+        "A solid grasp of data structures and algorithms."
+      ],
+      "skillWeights": { "JavaScript": 25, "Python": 25, "Java": 25, "Data structures": 25 }
     }
   },
-  "8332681": {
-    "requirements": [
-      "Pursuing a degree in design or a related field.",
-      "Experience with design tools such as Figma or Canva, designing user flows, and user-centered design."
-    ],
-    "skillWeights": { "Design tools": 34, "User flows": 33, "User-centered design": 33 },
-    "pay": {
-      "label": "USD 119,600 annual U.S. base salary",
-      "wording": "The annual US base salary range for this role is $119,600 - $119,600."
+  "mongodb": {
+    "8209134": {
+      "payUnit": "annual U.S. base salary",
+      "requirements": [
+        "Pursuing a degree in computer science, computer engineering, or a related field, graduating between fall 2027 and summer 2029.",
+        "Fluent in one language such as Java, Python, Go, C++, JavaScript, or Node.js.",
+        "A foundation in data structures, algorithms, and software design."
+      ],
+      "skillWeights": { "Python": 25, "Java": 25, "JavaScript": 25, "Algorithms": 25 }
+    }
+  },
+  "robinhood": {
+    "8142961": {
+      "payUnit": "per hour",
+      "requirements": [
+        "Enrolled full time, graduating in winter 2027 or spring 2028.",
+        "Experience building or contributing to at least one Android app.",
+        "Familiarity with Kotlin, RxJava 2, and Dagger 2.",
+        "Experience contributing to open source projects."
+      ],
+      "skillWeights": { "Android": 34, "Kotlin": 33, "Open source": 33 },
+      "workArrangement": "hybrid"
+    },
+    "8406644": {
+      "payUnit": "per hour",
+      "requirements": [
+        "Enrolled full time in a design-related program, graduating in winter 2027 or spring 2028.",
+        "A portfolio that walks through your design process.",
+        "Proficient in Figma and comfortable using AI tools for prototyping."
+      ],
+      "skillWeights": { "Figma": 34, "Prototyping": 33, "AI tools": 33 },
+      "workArrangement": "hybrid"
+    },
+    "8430220": {
+      "payUnit": "per hour",
+      "requirements": [
+        "Undergraduate student in Accounting or Finance, graduating in winter 2027 or spring 2028.",
+        "Experience with Microsoft Office and proficiency in Excel."
+      ],
+      "skillWeights": { "Excel": 34, "Microsoft Office": 33, "Accounting": 33 },
+      "workArrangement": "hybrid"
+    }
+  },
+  "pinterest": {
+    "8214783": {
+      "requirements": [
+        "Pursuing a degree in business, economics, statistics, data analytics, or a related field.",
+        "Proficiency with Excel or Google Sheets.",
+        "Familiarity with SQL and a visualization tool such as Tableau, Looker, or Power BI."
+      ],
+      "skillWeights": { "SQL": 34, "Excel": 33, "Tableau": 33 }
+    },
+    "8443043": {
+      "requirements": [
+        "Pursuing a Bachelor's in computer science or a related technical field, graduating by June 2028.",
+        "Experience with one or more languages such as Python, Java, JavaScript, TypeScript, Go, or C++."
+      ],
+      "skillWeights": { "Python": 25, "Java": 25, "JavaScript": 25, "TypeScript": 25 }
+    },
+    "8214788": {
+      "requirements": [
+        "Pursuing a Bachelor's in computer science or a related technical field, graduating by June 2028.",
+        "Experience writing and debugging code in a language such as Python, Java, JavaScript, or C++.",
+        "Comfort using spreadsheets to organize or review data."
+      ],
+      "skillWeights": { "Python": 25, "JavaScript": 25, "Debugging": 25, "Spreadsheets": 25 }
+    }
+  },
+  "coinbase": {
+    "8175471": {
+      "payUnit": "per hour",
+      "requirements": [
+        "Pursuing a degree in computer science, data science, statistics, economics, or a related field.",
+        "Demonstrated proficiency in SQL, including joins, window functions, and aggregations.",
+        "Familiarity with at least one programming language, with Python preferred.",
+        "The work includes data modeling and dashboards."
+      ],
+      "skillWeights": { "SQL": 34, "Python": 33, "Data modeling": 33 },
+      "location": "New York, NY",
+      "workArrangement": "hybrid"
+    }
+  },
+  "scaleai": {
+    "4730845005": {
+      "requirements": [
+        "Graduating in fall 2027 or spring 2028 with a Bachelor's degree in a relevant field.",
+        "Previous software engineering internship experience.",
+        "Experience with Python, TypeScript, React, or MongoDB."
+      ],
+      "skillWeights": { "Python": 25, "TypeScript": 25, "React": 25, "MongoDB": 25 }
+    },
+    "4730836005": {
+      "payUnit": "annual base salary",
+      "requirements": [
+        "Graduating in fall 2026 or spring 2027 with a Bachelor's degree in a relevant field.",
+        "Previous software engineering internship experience.",
+        "Experience with Python, TypeScript, React, or MongoDB."
+      ],
+      "skillWeights": { "Python": 25, "TypeScript": 25, "React": 25, "MongoDB": 25 },
+      "jobType": "entry-level"
+    }
+  },
+  "verkada": {
+    "5210942007": {
+      "payUnit": "per hour",
+      "requirements": [
+        "Pursuing a degree in computer science or a similar field, graduating by June 2028.",
+        "Proficient in JavaScript or TypeScript.",
+        "Experience with a web framework such as Angular.js, React, or Vue.",
+        "Experience building reusable components with CSS pre-processors."
+      ],
+      "skillWeights": { "JavaScript": 25, "TypeScript": 25, "React": 25, "CSS": 25 }
+    },
+    "5210813007": {
+      "payUnit": "per hour",
+      "requirements": [
+        "Pursuing a degree in computer science or a similar field, graduating by June 2028.",
+        "Familiar with Python or Golang, distributed systems, operating systems, AWS, and Docker.",
+        "Familiarity with REST APIs and Linux servers is a plus."
+      ],
+      "skillWeights": { "Python": 25, "AWS": 25, "Docker": 25, "Linux": 25 }
+    }
+  },
+  "roblox": {
+    "8430269": {
+      "payUnit": "annual base salary",
+      "requirements": [
+        "A degree in computer science, engineering, or a related field, completed or in progress, or equivalent experience.",
+        "Experience with a modern frontend framework, with React preferred.",
+        "Strong intuition for user experience."
+      ],
+      "skillWeights": { "React": 50, "User experience": 50 },
+      "jobType": "entry-level",
+      "workArrangement": "hybrid"
+    },
+    "8072244": {
+      "payUnit": "annual base salary",
+      "requirements": [
+        "A degree in computer science, engineering, or a related field, completed or in progress, or equivalent experience.",
+        "Proficient in one or more languages such as C#, Lua, Java, Go, Node.js, Ruby, Python, C++, and Swift."
+      ],
+      "skillWeights": { "Python": 34, "Java": 33, "C++": 33 },
+      "jobType": "entry-level",
+      "workArrangement": "hybrid"
     }
   }
 }

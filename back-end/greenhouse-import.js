@@ -3,11 +3,18 @@ import { readFileSync } from 'node:fs'
 import Job from './models/Job.js'
 import { descriptionMetadata, descriptionParagraphs, listingDay } from './greenhouse-description.js'
 
-const stripe = { token: 'stripe', company: 'Stripe', host: 'stripe.com', sampleSize: 2 }
-const sampleBoards = [
+const boards = [
+  { token: 'stripe', company: 'Stripe', host: 'stripe.com', sampleSize: 2 },
   { token: 'cloudflare', company: 'Cloudflare', host: 'cloudflare.com', sampleSize: 3 },
   { token: 'figma', company: 'Figma', host: 'figma.com', sampleSize: 3 },
   { token: 'anthropic', company: 'Anthropic', host: 'anthropic.com', sampleSize: 2 },
+  { token: 'mongodb', company: 'MongoDB', host: 'mongodb.com' },
+  { token: 'robinhood', company: 'Robinhood', host: 'robinhood.com' },
+  { token: 'pinterest', company: 'Pinterest', host: 'pinterestcareers.com' },
+  { token: 'coinbase', company: 'Coinbase', host: 'coinbase.com' },
+  { token: 'scaleai', company: 'Scale AI', host: 'scale.com' },
+  { token: 'verkada', company: 'Verkada', host: 'verkada.com' },
+  { token: 'roblox', company: 'Roblox', host: 'careers.roblox.com' },
 ]
 const boardHosts = ['boards.greenhouse.io', 'job-boards.greenhouse.io']
 const selectedPosts = JSON.parse(readFileSync(new URL('./data/greenhouse-pilot.json', import.meta.url)))
@@ -15,28 +22,28 @@ const optionalFields = ['deadline', 'postedAt', 'pay', 'workAuthorization', 'mat
 
 function normalizePost(board, post, detail, selection, lastCheckedAt) {
   const title = typeof post.title === 'string' && post.title.trim()
-  const location = typeof post.location?.name === 'string' && post.location.name.trim()
+  const listedLocation = typeof post.location?.name === 'string' && post.location.name.trim()
   const url = URL.parse(post.absolute_url)
   const hosts = [board.host, `www.${board.host}`, ...boardHosts]
-  if (!title || !location || url?.protocol !== 'https:' || !hosts.includes(url.hostname) ||
+  if (!title || !listedLocation || url?.protocol !== 'https:' || !hosts.includes(url.hostname) ||
       url.username || url.password || url.port) {
     throw new Error(`Invalid title, location, or employer link on Greenhouse post ${post.id}.`)
   }
   const id = `greenhouse:${board.token}:${post.id}`
   const description = [detail.content, post.content].map(descriptionParagraphs)
     .find(paragraphs => /[\p{L}\p{N}]/u.test(paragraphs.join(''))) ?? []
-  const { requirements = [], skillWeights } = selection ?? {}
+  const { requirements = [], skillWeights, location = listedLocation, jobType = 'internship', workArrangement = 'unknown', payUnit } = selection ?? {}
   const { workAuthorization, pay } = descriptionMetadata(description, detail.pay_input_ranges)
   const postedAt = listingDay(detail.first_published ?? post.first_published)
   const deadline = listingDay(Object.hasOwn(detail, 'application_deadline') ? detail.application_deadline : post.application_deadline)
   return {
     id, title, location, company: board.company, applicationUrl: url.href,
-    description, requirements,
+    description, requirements, workArrangement,
     source: { provider: 'greenhouse', board: board.token, postId: post.id, lastCheckedAt },
-    ...(selection && { jobType: 'internship' }),
+    ...(selection && { jobType }),
     ...(postedAt && { postedAt }),
     ...(deadline && { deadline }),
-    ...(pay && { pay }),
+    ...(pay && { pay: payUnit ? `${pay.replace(/ \(.*\)$/, '')} ${payUnit}` : pay }),
     ...(workAuthorization && { workAuthorization }),
     ...(Object.keys(skillWeights ?? {}).length && {
       match: { jobId: id, skillWeights, keyQualifications: requirements },
@@ -87,12 +94,12 @@ export async function previewGreenhouseJobs(fetchFeed = fetch, { sample = false 
   const empty = []
   const unconfirmedPay = []
   const lastCheckedAt = new Date()
-  for (const board of sample ? [stripe, ...sampleBoards] : [stripe]) {
+  for (const board of boards.filter(({ token, sampleSize }) => selectedPosts[token] || (sample && sampleSize))) {
     const base = `https://boards-api.greenhouse.io/v1/boards/${board.token}/jobs`
     const posts = await readBoard(base, fetchFeed)
-    const curated = board === stripe ? selectedPosts : {}
+    const curated = selectedPosts[board.token] ?? {}
     const ids = Object.keys(curated)
-    if (sample) ids.push(...samplePostIds(posts, board.sampleSize, curated))
+    if (sample && board.sampleSize) ids.push(...samplePostIds(posts, board.sampleSize, curated))
     for (const id of ids) {
       const post = posts.get(id)
       if (!post) {
