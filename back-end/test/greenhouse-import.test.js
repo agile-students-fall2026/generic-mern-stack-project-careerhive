@@ -15,14 +15,14 @@ const engineer = {
   ...analyst, id: 8128745, title: 'Software Engineer Intern', application_deadline: null,
   content: '<p>This role requires access to technology controlled by export laws without sponsorship for an export license.</p>',
 }
-const board = (jobs, { total = jobs.length, page = '' } = {}) => async url => {
+const board = (jobs, { total = jobs.length, page = '', token = 'stripe' } = {}) => async url => {
   const request = new URL(url)
   if (request.hostname === 'stripe.com') return new Response(page, { status: page ? 200 : 503 })
   if (request.searchParams.has('pay_transparency')) {
     const post = jobs.find(job => String(job.id) === request.pathname.split('/').at(-1))
     return post ? Response.json(post) : new Response(null, { status: 404 })
   }
-  return Response.json({ jobs, meta: { total } })
+  return Response.json(request.pathname.includes(`/boards/${token}/`) ? { jobs, meta: { total } } : { jobs: [], meta: { total: 0 } })
 }
 const analystId = 'greenhouse:stripe:8194291'
 const engineerId = 'greenhouse:stripe:8128745'
@@ -31,7 +31,7 @@ describe('Greenhouse pilot import', () => {
   it('normalizes approved posts and preserves distinct IDs, links, and unknown fields', async () => {
     const { jobs, missing } = await previewGreenhouseJobs(board([analyst, engineer, { id: 10 }]))
     expect(jobs.map(job => job.id)).to.have.members([analystId, engineerId])
-    expect(missing).to.deep.equal(['8332681'])
+    expect(missing).to.include('8332681').and.not.include('8194291')
     const saved = jobs.find(job => job.id === analystId)
     expect(saved).to.include({
       location: 'New York, Seattle', applicationUrl: analyst.absolute_url,
@@ -47,6 +47,24 @@ describe('Greenhouse pilot import', () => {
     expect(saved).not.to.have.any.keys('content', 'sponsorsVisa')
     const other = jobs.find(job => job.id === engineerId)
     expect(other).not.to.have.any.keys('deadline', 'workAuthorization', 'sponsorsVisa')
+  })
+
+  it('uses the reviewed location, arrangement, and job type for other employers', async () => {
+    const post = id => ({ ...analyst, id, location: { name: 'Hybrid - New York, NY' } })
+    const coinbase = await previewGreenhouseJobs(board([
+      {
+        ...post(8175471), absolute_url: 'https://www.coinbase.com/careers/positions/8175471',
+        pay_input_ranges: [{ title: 'Hourly Rate', currency_type: 'USD', min_cents: 5000, max_cents: 5000 }],
+      },
+    ], { token: 'coinbase' }))
+    expect(coinbase.jobs).to.have.length(1)
+    expect(coinbase.jobs[0]).to.include({
+      id: 'greenhouse:coinbase:8175471', company: 'Coinbase', location: 'New York, NY', workArrangement: 'hybrid', jobType: 'internship', pay: 'USD 50 per hour',
+    })
+    const scale = await previewGreenhouseJobs(board([
+      { ...post(4730836005), absolute_url: 'https://job-boards.greenhouse.io/scaleai/jobs/4730836005' },
+    ], { token: 'scaleai' }))
+    expect(scale.jobs[0]).to.include({ location: 'Hybrid - New York, NY', jobType: 'entry-level', workArrangement: 'unknown' })
   })
 
   it('rejects unavailable, incomplete, or unsafe feeds before producing jobs', async () => {

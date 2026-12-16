@@ -75,7 +75,7 @@ These collection names and identifiers are proposed integration conventions. Fea
 
 The shared `seedMissingRecords()` helper is available for other datasets that only insert missing records.
 
-### Stripe Greenhouse pilot
+### Reviewed Greenhouse jobs
 
 Run the preview from `back-end/` and review the listed jobs before applying it to the intended database.
 
@@ -84,9 +84,9 @@ npm run jobs:import-greenhouse
 npm run jobs:import-greenhouse -- --apply
 ```
 
-Edit `data/greenhouse-pilot.json` to change the reviewed posts and skills. The importer stores the full public description as plain text, shows dates and pay when available, and quotes explicit work-authorization wording. Repeating an import refreshes the same IDs. Missing posts and posts without a description are reported, and their catalog and Tracker records remain available. Reviewed pay appears only while the employer page still contains its `wording`. When the preview reports unconfirmed pay, check the employer page and update `label` and `wording` together.
+Edit `data/greenhouse-pilot.json` to change the reviewed posts and skills, grouped by employer board. Optional `jobType`, `location`, and `workArrangement` values replace the defaults. `payUnit` replaces the employer’s pay heading when that heading does not say whether pay is hourly or annual. Add a new employer to `boards` in `greenhouse-import.js`. The importer stores the full public description as plain text, shows dates and pay when available, and quotes explicit work-authorization wording. Repeating an import refreshes the same IDs. Missing posts and posts without a description are reported, and their catalog and Tracker records remain available. Reviewed pay appears only while the employer page still contains its `wording`. When the preview reports unconfirmed pay, check the employer page and update `label` and `wording` together.
 
-Add `--sample` to review ten reproducibly sampled English-language postings from Stripe, Cloudflare, Figma, and Anthropic alongside the pilot. Applying the sample requires the isolated test database. The regular apply command imports the three reviewed Stripe jobs.
+Add `--sample` to review ten reproducibly sampled English-language postings from Stripe, Cloudflare, Figma, and Anthropic alongside the pilot. Applying the sample requires the isolated test database. The regular apply command imports only the reviewed jobs.
 
 Tests must use isolated test credentials and databases. Never clear shared development collections or run destructive database resets against shared data.
 
