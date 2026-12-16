@@ -69,7 +69,6 @@ export function analysisInput(accountId, profile, jobId, job) {
   const requiredSkills = [...new Map(Object.keys(job.match?.skillWeights ?? {})
     .map(skill => [normalize(skill), skill])).values()]
   const requirements = (job.requirements ?? []).map(line => line.trim()).filter(Boolean)
-  if (!requiredSkills.length || !requirements.length) return null
 
   const skills = new Set(profile.skills.map(normalize))
   const matched = requiredSkills.filter(skill => skills.has(normalize(skill)))
@@ -80,7 +79,7 @@ export function analysisInput(accountId, profile, jobId, job) {
     requirements,
     matched,
     missing,
-    score: Math.round(100 * matched.length / requiredSkills.length),
+    score: requiredSkills.length ? Math.round(100 * matched.length / requiredSkills.length) : null,
   }
   const identity = { jobId, profileId: profile.id, profileRevision: profile.revision }
   const id = createHash('sha256')
@@ -94,8 +93,19 @@ export async function readAnalysis(input) {
   return saved?.result ?? null
 }
 
+export function skillMatch({ identity, evidence }) {
+  return {
+    ...identity,
+    score: evidence.score,
+    summary: evidence.score === null ? 'This listing has no skills to compare.' :
+      `${evidence.matched.length} of ${evidence.matched.length + evidence.missing.length} listed job skills match your saved profile.`,
+    missingSkills: evidence.missing,
+    keyQualifications: evidence.requirements,
+  }
+}
+
 async function generateAndSave(input, stillCurrent, provider) {
-  const { evidence, identity } = input
+  const { evidence } = input
   const output = await provider(input)
   if (!Array.isArray(output?.fit) || !output.fit.every(item => {
     if (!evidence.matched.includes(item?.skill) || !evidence.requirements.includes(item?.requirement)) return false
@@ -107,12 +117,8 @@ async function generateAndSave(input, stillCurrent, provider) {
   if (!await stillCurrent()) throw failure(409, 'Your profile or the job changed. Reload and try again.')
 
   const result = {
-    ...identity,
-    score: evidence.score,
-    summary: `${evidence.matched.length} of ${evidence.matched.length + evidence.missing.length} configured job skills match your saved profile.`,
+    ...skillMatch(input),
     fitExplanation: [...new Set(output.fit.map(({ skill, requirement }) => `${skill} supports “${requirement}”`))],
-    missingSkills: evidence.missing,
-    keyQualifications: evidence.requirements,
   }
   const filter = { _id: input.id, accountId: input.accountId }
   try {

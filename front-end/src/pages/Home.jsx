@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { useAppState } from '../data/useAppState.js'
 import { getJobs } from '../jobs/api.js'
 import { formatMatchScore } from '../jobs/formatters.js'
+import { recommendJobs } from '../jobs/recommendations.js'
 import { useJobMatches } from '../jobs/useJobMatch.js'
+import AuthorizationNote from '../components/AuthorizationNote.jsx'
 import ApplicationDetails from './ApplicationDetails.jsx'
 import './Home.css'
 import { getJobHref } from '../jobs/routes.js'
@@ -31,10 +33,8 @@ function Home() {
     const matchStatus = !matches ? 'loading'
         : matchResources.some(resource => resource.status === 'incomplete-profile') ? 'incomplete' : 'ready'
     const matchFailed = matchResources.some(resource => resource.status === 'error')
-    const recommendations = matchStatus === 'ready' ? jobs.flatMap(job => {
-        const resource = matches.get(job.id)
-        return resource?.status === 'ready' && resource.data.jobId === job.id ? [{ job, resource }] : []
-    }).sort((a, b) => (b.resource.data.score ?? -1) - (a.resource.data.score ?? -1)).slice(0, 2) : []
+    const { recommendations, outsidePreferences } = matchStatus === 'ready'
+        ? recommendJobs(jobs, matches, appState.profile ?? {}) : { recommendations: [] }
 
     useEffect(() => {
         let active = true
@@ -174,8 +174,15 @@ function Home() {
                 </p>
             ) : null}
             {matchStatus === 'ready' && recommendations.length === 0 ? (
-                <p role="status">{matchFailed ? 'Could not load recommendations. Refresh to try again.' : 'No recommendations yet.'}</p>
+                <p role="status">
+                    {matchFailed ? 'Could not load recommendations. Refresh to try again.' : 'None of the current listings match your saved skills yet.'}
+                    {' '}<a href="#/jobs">Browse jobs</a>
+                </p>
             ) : null}
+            {outsidePreferences ? (
+                <p>No jobs with matching skills fit your saved preferences. Here are the closest skills matches.</p>
+            ) : null}
+            {recommendations.length > 0 ? <AuthorizationNote profile={appState.profile} /> : null}
             {matchStatus === 'ready' && recommendations.length > 0 ? (
                 <ul className="home-recommendations">
                     {recommendations.map((item) => (
@@ -192,9 +199,9 @@ function Home() {
                                     </div>
                                 </div>
                                 <p className="home-job-match">
-                                    {formatMatchScore(item.resource.data.score)}
+                                    {formatMatchScore(item.data.score)}
                                 </p>
-                                <p className="home-job-summary">{item.resource.data.summary}</p>
+                                <p className="home-job-summary">{item.data.summary}</p>
                             </a>
                         </li>
                     ))}

@@ -61,7 +61,7 @@ function render(resource = ready, props = {}) {
 
 test('the supplied resource drives the summary and exposes a real analysis action', () => {
   const html = render()
-  assert.match(html, /AI Match/)
+  assert.match(html, /Skills match/)
   assert.match(html, /72% match/)
   assert.ok(html.includes(ready.data.summary))
   assert.match(html, /<button[^>]*>See full analysis<\/button>/)
@@ -368,7 +368,7 @@ test('repeated match sections have unique accessible heading references', async 
   const sections = [...document.querySelectorAll('section[aria-labelledby]')]
   const ids = sections.map((section) => section.getAttribute('aria-labelledby'))
   assert.equal(new Set(ids).size, 2)
-  for (const id of ids) assert.equal(document.getElementById(id).textContent, 'AI Match')
+  for (const id of ids) assert.equal(document.getElementById(id).textContent, 'Skills match')
 })
 
 test('JobDetails composes the supplied match and binds recovery while preserving other actions', async () => {
