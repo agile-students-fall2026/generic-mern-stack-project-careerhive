@@ -75,10 +75,19 @@ describe('Greenhouse pilot import', () => {
     ]) expect(excerpt(content), content).to.equal(full)
     expect(excerpt('<p>We offer visa sponsorship.</p><p>Join a small team.</p><p>We cannot sponsor visas for interns.</p>'))
       .to.equal('We offer visa sponsorship. We cannot sponsor visas for interns.')
+    for (const limit of ['No sponsorship for interns.', 'Sponsorship is limited to full-time employees.']) {
+      expect(excerpt(`<p>We offer visa sponsorship. ${limit}</p>`)).to.equal(`We offer visa sponsorship. ${limit}`)
+      expect(excerpt(`<p>We offer visa sponsorship.</p><p>${limit}</p>`)).to.equal(`We offer visa sponsorship. ${limit}`)
+      expect(excerpt(`<p>We offer visa sponsorship.</p><p>Join a small team.</p><p>${limit}</p>`)).to.equal(undefined)
+    }
+    expect(excerpt('<p>Lead projects that need executive sponsorship.</p><p>We offer visa sponsorship.</p>')).to.equal('We offer visa sponsorship.')
     expect(excerpt('<p>We offer visa sponsorship.</p><p>Join a small team.</p>')).to.equal('We offer visa sponsorship.')
     for (const content of [
       '<p>We offer visa sponsorship.</p><p>Interns are excluded.</p>',
+      '<p>We offer visa sponsorship.</p><p>Limited to full-time employees.</p>',
+      '<p>We offer visa sponsorship.</p><p>No interns.</p>',
       '<p>We offer visa sponsorship.</p><p>Join a small team.</p><p>Sponsorship is not available for interns.</p>',
+      '<p>We offer visa sponsorship.</p><p>Join a small team.</p><p>Sponsorship varies by role.</p>',
       '<p>We offer visa sponsorship.</p><h3>Exceptions</h3><p>Internships.</p>',
       `<p>We offer visa sponsorship.</p><p>However, ${'some teams differ and '.repeat(20)}interns are excluded.</p>`,
     ]) expect(excerpt(content), content).to.equal(undefined)

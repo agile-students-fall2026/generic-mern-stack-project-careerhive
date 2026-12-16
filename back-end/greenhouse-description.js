@@ -16,7 +16,8 @@ const authorizationPatterns = [
 const boilerplate = /\b(?:export (?:control|licen[sc]e|laws?)|equal opportunity|reasonable accommodation|genetic information)\b/i
 const roleWording = /\b(?:must|required?|requires|need|without|offer|provide|possess|sponsors?|eligible|availab\w*|unable|cannot|current(?:ly)?|valid|no)\b/i
 const qualifier = /^(?:however|but|except|unless|unfortunately|note|eligibility|this (?:applies|requirement|benefit|policy))\b/i
-const limit = /\b(?:not|only|unless|except\w*|exclu\w*|ineligible|unavailable|unable|cannot)\b|n[’']t\b/i
+const limit = /\b(?:no|not|only|unless|except\w*|exclu\w*|limited|restricted|(?:in)?eligible|(?:un)?available|unable|cannot|qualify|depend\w*|case[- ]by[- ]case|full-time)\b|n[’']t\b/i
+const sponsorship = /\bsponsor(?:s|ed|ing|ship)?\b/i
 
 export function descriptionParagraphs(content) {
   if (typeof content !== 'string') return []
@@ -33,10 +34,11 @@ function authorizationExcerpt(lines) {
   let following = false
   for (const line of lines) {
     const stated = !boilerplate.test(line) && authorizationPatterns.some(pattern => pattern.test(line))
-    if (stated || (following && qualifier.test(line))) {
+    const related = !boilerplate.test(line) && sponsorship.test(line)
+    if (stated || (following && (related || qualifier.test(line)))) {
       quoted.push(line)
       following = true
-    } else if (limit.test(line) && (following || (/\bsponsorship\b/i.test(line) && !boilerplate.test(line)))) {
+    } else if (limit.test(line) ? following || related : quoted.length && related) {
       return undefined
     } else {
       following = false
