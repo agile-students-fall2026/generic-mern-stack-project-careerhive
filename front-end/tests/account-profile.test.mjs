@@ -667,3 +667,70 @@ test('discussion retries a lost response without duplicate posts', async () => {
 })
 
 
+
+
+test('authors edit and delete only their own discussion posts', async () => {
+  await mount(); await waitFor(() => state.status === 'ready')
+  await signup('PostOwner'); await waitFor(() => window.location.hash === '#/profile-setup')
+  const jobId = 'brightspace-software-intern'
+  const controls = name => [...document.querySelectorAll('.discussion-post button')]
+    .filter(button => button.textContent === name)
+  const read = async () => {
+    let posts
+    await act(async () => { posts = await (await fetch('/api/discussions/' + jobId)).json() })
+    return posts
+  }
+
+  await navigate('/jobs/' + jobId + '/discussion')
+  assert.ok(document.querySelectorAll('.discussion-post').length > 0)
+  assert.equal(controls('Edit').length, 0)
+
+  await click('New Post')
+  await type(document.querySelector('#new-post-body'), 'Post before editing')
+  await act(async () => { document.querySelector('.discussion-form input[type="checkbox"]').click() })
+  await click('Post')
+  await waitFor(() => controls('Edit').length === 1)
+  const { id } = state.posts.find(post => post.mine)
+
+  await click('Edit')
+  await type(document.getElementById('edit-body-' + id), ' ')
+  await click('Save')
+  assert.match(document.querySelector('[role="alert"]').textContent, /write something/)
+  await type(document.getElementById('edit-body-' + id), 'Post after editing')
+  await click('Save')
+  await waitFor(() => controls('Edit').length === 1)
+  const edited = (await read()).find(post => post.id === id)
+  assert.equal(edited.body, 'Post after editing')
+  assert.equal(edited.author, 'Anonymous')
+  assert.ok(document.body.textContent.includes('Post after editing'))
+
+  await act(async () => state.resetAll())
+  await navigate('/jobs/' + jobId + '/discussion')
+  assert.equal(state.posts.some(post => post.mine), false)
+  assert.equal(controls('Edit').length, 0)
+  await act(async () => state.logIn('PostOwner@example.test', 'demo-password'))
+  await navigate('/jobs/' + jobId + '/discussion')
+  await waitFor(() => controls('Delete').length === 1)
+
+  await click('Delete'); await click('Cancel')
+  assert.ok((await read()).some(post => post.id === id))
+  await click('Delete'); await click('Yes, delete')
+  await waitFor(() => !document.body.textContent.includes('Post after editing'))
+  assert.equal((await read()).some(post => post.id === id), false)
+})
+
+test('discussion posts work on plain HTTP, where crypto.randomUUID is missing', async () => {
+  Object.defineProperty(globalThis.crypto, 'randomUUID', { value: undefined, configurable: true })
+  try {
+    await mount(); await waitFor(() => state.status === 'ready')
+    await signup('HttpPoster'); await signupFinished()
+    await navigate('/jobs/brightspace-software-intern/discussion')
+    await click('New Post')
+    await type(document.querySelector('#new-post-body'), 'Posted over plain HTTP')
+    await click('Post')
+    await waitFor(() => state.posts.some(post => post.body === 'Posted over plain HTTP'))
+  } finally {
+    delete globalThis.crypto.randomUUID
+  }
+})
+

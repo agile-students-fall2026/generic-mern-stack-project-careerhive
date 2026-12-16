@@ -166,6 +166,7 @@ describe('discussion routes', () => {
         'anonymous',
         'author',
         'createdAt',
+        'mine',
       ]
 
       expect(Object.keys(result.body))
@@ -179,6 +180,12 @@ describe('discussion routes', () => {
 
       expect(stored).to.deep.equal(result.body)
       expect(Object.keys(stored)).to.have.members(fields)
+
+      const signedOut = await request.execute(app).get('/api/discussions')
+      const publicPost = signedOut.body.find(post => post.id === result.body.id)
+
+      expect(Object.keys(publicPost))
+        .to.have.members(fields.filter(field => field !== 'mine'))
 
     } finally {
       agent.close()
@@ -279,4 +286,106 @@ describe('discussion routes', () => {
     }
   })
 
+  it('lets only the author edit and delete a post', async () => {
+    const author = request.agent(app)
+    const other = request.agent(app)
+
+    try {
+      const accounts = JSON.parse(
+        readFileSync(new URL('../data/accounts.json', import.meta.url))
+      )
+
+      await author.post('/api/login').send(accounts[0])
+      const signup = await other.post('/api/signup').send({
+        name: 'Other Poster',
+        email: 'other-poster@example.test',
+        password: accounts[0].password,
+      })
+      expect(signup).to.have.status(201)
+
+      const path = '/api/discussions/' + discussions[0].jobId
+      const created = await author.post(path).send({
+        topic: 'Interview',
+        body: 'Before the edit',
+        anonymous: true,
+      })
+      const postPath = path + '/' + created.body.id
+      const change = { topic: 'Update', body: '  After the edit  ' }
+      const stored = async () =>
+        (await author.get(path)).body.find(post => post.id === created.body.id)
+
+      for (const [client, status] of [[request.execute(app), 401], [other, 403]]) {
+        expect(await client.patch(postPath).send(change)).to.have.status(status)
+      }
+      expect(await request.execute(app).delete(postPath)).to.have.status(401)
+      expect(await other.delete(postPath)).to.have.status(403)
+      expect(await stored()).to.deep.equal(created.body)
+
+      expect(await author.patch(path + '/' + discussions[0].id).send(change)).to.have.status(403)
+      expect(await author.delete(path + '/' + discussions[0].id)).to.have.status(403)
+      expect(await author.patch(path + '/missing-post').send(change)).to.have.status(404)
+
+      for (const method of ['patch', 'delete']) {
+        const badLink = await author[method](path + '/%ZZ').send(change)
+        expect(badLink).to.have.status(400)
+        expect(badLink).to.be.json
+        expect(badLink.body).to.deep.equal({ error: 'Invalid discussion link.' })
+      }
+
+      for (const invalid of [{ topic: 'Other' }, { body: ' ' }, { body: 42 }]) {
+        expect(await author.patch(postPath).send({ ...change, ...invalid })).to.have.status(400)
+      }
+
+      const edited = await author.patch(postPath).send(change)
+      expect(edited).to.have.status(200)
+      expect(edited.body).to.deep.equal({
+        ...created.body,
+        topic: 'Update',
+        body: 'After the edit',
+      })
+      expect(edited.body.author).to.equal('Anonymous')
+      expect(await stored()).to.deep.equal(edited.body)
+
+      expect(await author.delete(postPath)).to.have.status(204)
+      expect(await stored()).to.equal(undefined)
+      expect(await author.delete(postPath)).to.have.status(404)
+    } finally {
+      author.close()
+      other.close()
+    }
+  })
+
+  it('keeps retry protection after a post is edited or deleted', async () => {
+    const agent = request.agent(app)
+
+    try {
+      const accounts = JSON.parse(
+        readFileSync(new URL('../data/accounts.json', import.meta.url))
+      )
+
+      await agent.post('/api/login').send(accounts[0])
+
+      const path = '/api/discussions/' + discussions[0].jobId
+      const input = { topic: 'Interview', body: 'Retry after change', anonymous: false, requestId: 'retry-after-change' }
+      const created = (await agent.post(path).send(input)).body
+      const postPath = path + '/' + created.id
+
+      const edited = (await agent.patch(postPath).send({ topic: 'Update', body: 'Edited text' })).body
+      const retryAfterEdit = await agent.post(path).send(input)
+      expect(retryAfterEdit).to.have.status(201)
+      expect(retryAfterEdit.body).to.deep.equal(edited)
+
+      expect(await agent.post(path).send({ ...input, body: 'Edited text' })).to.have.status(409)
+
+      expect(await agent.delete(postPath)).to.have.status(204)
+      const before = (await agent.get(path)).body
+      const retryAfterDelete = await agent.post(path).send(input)
+      expect(retryAfterDelete).to.have.status(410)
+      expect(retryAfterDelete.body).to.deep.equal({ error: 'This post was deleted.' })
+      expect((await agent.get(path)).body).to.deep.equal(before)
+      expect(before.some(post => post.id === created.id)).to.equal(false)
+    } finally {
+      agent.close()
+    }
+  })
 })

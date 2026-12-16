@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import mongoose from 'mongoose'
 
 export const DISCUSSION_TOPICS = [
@@ -7,7 +8,18 @@ export const DISCUSSION_TOPICS = [
   'Update',
 ]
 
-export function publicDiscussion(record) {
+// A retried create request is matched against what was first sent, even after the post is edited.
+export function discussionRequestHash({ jobId, topic, body, anonymous }) {
+  return createHash('sha256')
+    .update(JSON.stringify([jobId, topic, body, anonymous]))
+    .digest('hex')
+}
+
+// `mine` is only added for the post's own author, so anonymous posts stay anonymous to everyone else.
+export function publicDiscussion(record, viewerId) {
+  const mine = viewerId && record.authorAccountId &&
+    String(record.authorAccountId) === String(viewerId)
+
   return {
     id: record.id,
     jobId: record.jobId,
@@ -16,6 +28,7 @@ export function publicDiscussion(record) {
     anonymous: record.anonymous,
     author: record.anonymous ? 'Anonymous' : record.author,
     createdAt: new Date(record.createdAt).toISOString(),
+    ...(mine && { mine: true }),
   }
 }
 
@@ -68,6 +81,16 @@ const discussionSchema = new mongoose.Schema({
   },
   requestId: {
     type: String,
+    select: false,
+  },
+  requestHash: {
+    type: String,
+    select: false,
+  },
+  // A deleted post keeps only its request ID, so a late retry cannot create it again.
+  deletedAt: {
+    type: Date,
+    default: null,
     select: false,
   },
 }, {

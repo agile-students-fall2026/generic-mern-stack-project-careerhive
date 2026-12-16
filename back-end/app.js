@@ -103,6 +103,65 @@ app.use('/api/jobs', async (req, res) => {
 
 
 
+// Only the account that wrote a post can change it. Seeded posts have no author account.
+async function requirePostAuthor(req, res, next) {
+  res.set('Cache-Control', 'no-store')
+
+  if (!req.account || !req.authSession?.accountId) {
+    return res.status(401).json({ error: 'Please sign in to change a post.' })
+  }
+
+  const store = req.app.locals.discussionStore ?? mongoDiscussions
+
+  try {
+    const author = await store.findAuthor({ id: req.params.postId, jobId: req.params.jobId })
+
+    if (!author) return res.status(404).json({ error: 'Post not found.' })
+    if (author.accountId !== String(req.authSession.accountId)) {
+      return res.status(403).json({ error: 'You can only change your own posts.' })
+    }
+  } catch {
+    return res.status(503).json({ error: 'Discussions are unavailable. Please try again.' })
+  }
+
+  req.discussionStore = store
+  next()
+}
+
+app.patch('/api/discussions/:jobId/:postId', requirePostAuthor, express.json(), async (req, res) => {
+  const { topic, body } = req.body ?? {}
+
+  if (!DISCUSSION_TOPICS.includes(topic) || typeof body !== 'string' || !body.trim()) {
+    return res.status(400).json({ error: 'Choose a topic and write a post.' })
+  }
+
+  try {
+    const post = await req.discussionStore.update({
+      id: req.params.postId,
+      authorAccountId: req.authSession.accountId,
+      topic,
+      body: body.trim(),
+    })
+
+    return post ? res.json(post) : res.status(404).json({ error: 'Post not found.' })
+  } catch {
+    return res.status(503).json({ error: 'Could not save your changes. Please try again.' })
+  }
+})
+
+app.delete('/api/discussions/:jobId/:postId', requirePostAuthor, async (req, res) => {
+  try {
+    await req.discussionStore.remove({
+      id: req.params.postId,
+      authorAccountId: req.authSession.accountId,
+    })
+
+    return res.status(204).end()
+  } catch {
+    return res.status(503).json({ error: 'Could not delete your post. Please try again.' })
+  }
+})
+
 app.use('/api/discussions', express.json(), async (req, res) => {
   res.set('Cache-Control', 'no-store')
 
@@ -141,7 +200,7 @@ app.use('/api/discussions', express.json(), async (req, res) => {
     }
 
     try {
-      const posts = await store.list({ jobId, topic })
+      const posts = await store.list({ jobId, topic, viewerId: req.authSession?.accountId })
 
       return res.json(posts)
     } catch {
@@ -216,11 +275,20 @@ app.use('/api/discussions', express.json(), async (req, res) => {
       })
     }
 
+    if (error.code === 'DISCUSSION_DELETED') {
+      return res.status(410).json({ error: 'This post was deleted.' })
+    }
+
     return res.status(503).json({
       error: 'Could not save discussion. Please try again.',
     })
   }
 }, (error, req, res, next) => {
+  // A post link with broken % characters fails before any route runs.
+  if (error instanceof URIError) {
+    return res.status(400).json({ error: 'Invalid discussion link.' })
+  }
+
   if (
     error.type !== 'entity.parse.failed' &&
     error.type !== 'entity.too.large'

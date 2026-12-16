@@ -30,7 +30,7 @@ const anonymousInput = {
   requestId: runId + '-anonymous',
 }
 
-const publicFields = [
+const ownerFields = [
   'id',
   'jobId',
   'topic',
@@ -38,6 +38,7 @@ const publicFields = [
   'anonymous',
   'author',
   'createdAt',
+  'mine',
 ].sort()
 
 let database
@@ -195,7 +196,7 @@ try {
   assert.equal(named.data.author, account.name)
   assert.deepEqual(
     Object.keys(named.data).sort(),
-    publicFields
+    ownerFields
   )
 
   const storedNamed = await posts.findOne({
@@ -231,7 +232,7 @@ try {
 
   assert.deepEqual(
     Object.keys(anonymous.data).sort(),
-    publicFields
+    ownerFields
   )
 
   const storedAnonymous = await posts.findOne({
@@ -302,7 +303,13 @@ try {
 
   assert.equal(restored.status, 200)
 
-  for (const original of [named.data, anonymous.data]) {
+  const publicPosts = [named.data, anonymous.data].map(post => {
+    const publicPost = { ...post }
+    delete publicPost.mine
+    return publicPost
+  })
+
+  for (const original of publicPosts) {
     const found = restored.data.find(
       post => post.id === original.id
     )
@@ -314,7 +321,7 @@ try {
 
   assert.equal(all.status, 200)
 
-  for (const original of [named.data, anonymous.data]) {
+  for (const original of publicPosts) {
     assert.deepEqual(
       all.data.find(post => post.id === original.id),
       original

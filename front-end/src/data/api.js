@@ -155,6 +155,39 @@ export async function createDiscussionPost(jobId, input) {
   return saved
 }
 
+async function changeDiscussionPost(post, options) {
+  const response = await fetch(
+    '/api/discussions/' + encodeURIComponent(post.jobId) + '/' + encodeURIComponent(post.id),
+    options
+  )
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(data?.error || 'Could not change your post. Please try again.')
+  }
+
+  return response
+}
+
+export async function updateDiscussionPost(post, change) {
+  const response = await changeDiscussionPost(post, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(change),
+  })
+  const saved = await response.json().catch(() => null)
+
+  if (saved?.id !== post.id || typeof saved.body !== 'string') {
+    throw new Error('Invalid discussion response')
+  }
+
+  return saved
+}
+
+export async function deleteDiscussionPost(post) {
+  await changeDiscussionPost(post, { method: 'DELETE' })
+}
+
 export async function getMatch(jobId, profile, { generate = false, signal } = {}) {
   const { id, revision } = profile
   let match
