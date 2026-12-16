@@ -596,6 +596,7 @@ app.use('/api/matches', async (req, res) => {
       return res.json(await generateAnalysis(input, stillCurrent, req.app.locals.generateJobAnalysis))
     } catch (error) {
       return res.status(error.status ?? 503).json({
+        code: error.status ? error.code : undefined,
         error: error.status ? error.message : 'Match analysis is unavailable. Try again.',
       })
     }
@@ -740,6 +741,7 @@ app.post('/api/resume/review', async (req, res) => {
   } catch (error) {
     const status = error.status || 502
     res.status(status).json({
+      code: error.status ? error.code : undefined,
       error: error.status ? error.message : 'Resume review is unavailable. Try again or edit your profile.',
     })
   }

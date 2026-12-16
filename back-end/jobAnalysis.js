@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import SavedMatchResult from './models/SavedMatchResult.js'
+import { throwIfQuotaExceeded } from './geminiQuota.js'
 
 const analysisVersion = 'skill-coverage-v1'
 const normalize = skill => skill.trim().normalize('NFKC').toLowerCase()
@@ -56,7 +57,10 @@ async function requestGemini({ model, evidence }) {
       ? failure(504, 'Match analysis timed out. Try again.')
       : failure(503, 'Match analysis is unavailable. Try again.')
   }
-  if (!response.ok) throw failure(503, 'Match analysis is unavailable. Try again.')
+  if (!response.ok) {
+    await throwIfQuotaExceeded(response)
+    throw failure(503, 'Match analysis is unavailable. Try again.')
+  }
   try {
     const body = await response.json()
     return JSON.parse(body.candidates?.[0]?.content?.parts?.[0]?.text)

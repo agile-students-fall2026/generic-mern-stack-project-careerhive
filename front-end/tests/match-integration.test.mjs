@@ -270,6 +270,39 @@ test('reviewing an active resume uses its own action in the upload form', async 
   assert.deepEqual(submissions, ['/api/resume/review'])
 })
 
+test('an exhausted AI quota explains the pause and leaves manual profile editing available', async () => {
+  const error = 'AI features are paused because the Gemini quota has run out. You can still edit and save your profile by hand.'
+  const quota = () => Promise.resolve(response({ code: 'AI_QUOTA_EXCEEDED', error }, 429))
+  globalThis.fetch = (path, options = {}) => {
+    if (path === '/api/resume') return Promise.resolve(response({ filename: 'example.pdf', status: 'active' }))
+    if (path === '/api/resume/review' && options.method === 'POST') return quota()
+    return serve(path, options)
+  }
+  await mount('/profile')
+  await waitFor(() => button('Review resume fields'))
+  await click(button('Review resume fields'))
+  await waitFor(() => document.querySelector('dialog[open]'))
+  assert.ok(document.querySelector('dialog').textContent.includes('Resume parsing is temporarily unavailable'))
+  assert.ok(document.querySelector('dialog').textContent.includes(error))
+  assert.equal(document.querySelector('.profile [role="alert"]'), null)
+  await click(button('Close'))
+  assert.equal(document.querySelector('dialog'), null)
+  assert.equal(document.activeElement, button('Review resume fields'))
+  assert.ok(contains('Active resume: example.pdf'))
+
+  await click(button('Review resume fields'))
+  await waitFor(() => document.querySelector('dialog[open]'))
+  await click(button('Edit Profile'))
+  await waitFor(() => window.location.hash === '#/profile/edit' && !document.querySelector('dialog'))
+
+  matchHandler = ({ options }) => JSON.parse(options.body).generate ? quota()
+    : Promise.resolve(response({ code: 'MATCH_NOT_GENERATED', error: 'Not generated' }, 404))
+  await navigate(detailRoute(0))
+  await waitFor(() => button('See full analysis'))
+  await click(button('See full analysis'))
+  await waitFor(() => document.querySelector('.job-match-dialog [role="alert"]')?.textContent.includes(error))
+})
+
 test('Tracker keeps two previews per stage, expands real records and explains an empty filter', async () => {
   applicationStore = jobs.slice(0, 4).map((job, index) => ({ ...applications[0], id: 'preview-' + index, jobId: job.id, stage: 'Saved' }))
   await mount('/tracker')

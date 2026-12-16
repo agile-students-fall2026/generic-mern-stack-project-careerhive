@@ -7,6 +7,7 @@ import Profile from '../models/Profile.js'
 import SavedMatchResult from '../models/SavedMatchResult.js'
 import app from '../test-support/app.js'
 import { mockJobCollection } from '../test-support/job-catalog.js'
+import { quotaMessage } from '../geminiQuota.js'
 
 use(chaiHttp)
 
@@ -157,6 +158,7 @@ describe('live job analysis', () => {
     const previousKey = process.env.GEMINI_API_KEY
     process.env.GEMINI_API_KEY = 'synthetic-key'
     const responses = [
+      new Response(null, { status: 503 }),
       new Response(null, { status: 429 }),
       Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({
         fit: [{ skill: 'Python', requirement: 'Experience with Python or JavaScript.' }],
@@ -174,12 +176,17 @@ describe('live job analysis', () => {
     })
     const path = '/api/matches/brightspace-software-intern'
     try {
-      expect(await agent.post(path).send({ profile, generate: true })).to.have.status(503)
+      const unavailable = await agent.post(path).send({ profile, generate: true })
+      expect(unavailable).to.have.status(503)
+      expect(unavailable.body).to.deep.equal({ error: 'Match analysis is unavailable. Try again.' })
+      const quota = await agent.post(path).send({ profile, generate: true })
+      expect(quota).to.have.status(429)
+      expect(quota.body).to.deep.equal({ code: 'AI_QUOTA_EXCEEDED', error: quotaMessage })
       const lookup = await agent.post(path).send({ profile, generate: false })
       expect(lookup.body).to.include({ source: 'skills', score: 67 })
-      expect(transport.mock.callCount()).to.equal(1)
-      expect(await agent.post(path).send({ profile, generate: true })).to.have.status(200)
       expect(transport.mock.callCount()).to.equal(2)
+      expect(await agent.post(path).send({ profile, generate: true })).to.have.status(200)
+      expect(transport.mock.callCount()).to.equal(3)
     } finally {
       transport.mock.restore()
       if (previousKey === undefined) delete process.env.GEMINI_API_KEY

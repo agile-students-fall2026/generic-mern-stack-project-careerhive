@@ -83,7 +83,11 @@ export async function startResumeReview() {
     headers: { Accept: 'application/json' },
   })
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data?.error || 'Resume review is unavailable. Try again or edit your profile.')
+  if (!response.ok) {
+    throw Object.assign(new Error(data?.error || 'Resume review is unavailable. Try again or edit your profile.'), {
+      code: data?.code,
+    })
+  }
   return reviewResponse(data)
 }
 

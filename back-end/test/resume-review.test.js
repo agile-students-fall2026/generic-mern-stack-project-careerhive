@@ -11,6 +11,7 @@ import ResumeReview from '../models/ResumeReview.js'
 import { connectDatabase, disconnectDatabase } from '../db.js'
 import { mockJobCollection } from '../test-support/job-catalog.js'
 import { parseResumeText, setResumeProvider } from '../resumeParse.js'
+import { quotaMessage } from '../geminiQuota.js'
 
 use(chaiHttp)
 
@@ -108,6 +109,38 @@ describe('resume review routes', function () {
         expect(failed.body.error).to.equal('Resume review is unavailable. Try again or edit your profile.')
         expect((await agent.get('/api/profile')).body).to.deep.equal(profile)
         setResumeProvider(async () => groundedReview())
+    })
+
+    it('reports an exhausted Gemini quota without changing saved data', async () => {
+        const previousKey = process.env.GEMINI_API_KEY
+        process.env.GEMINI_API_KEY = 'synthetic-test-key'
+        const saved = (await agent.get('/api/resume/review')).body
+        const exhausted = { error: { status: 'RESOURCE_EXHAUSTED' } }
+        const replies = [
+            Response.json(exhausted, { status: 429 }),
+            Response.json(exhausted, { status: 403 }),
+            Response.json({ error: { status: 'UNAVAILABLE' } }, { status: 503 }),
+        ]
+        const transport = mock.method(globalThis, 'fetch', async () => replies.shift())
+        setResumeProvider()
+        try {
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const quota = await agent.post('/api/resume/review')
+                expect(quota).to.have.status(429)
+                expect(quota.body).to.deep.equal({ code: 'AI_QUOTA_EXCEEDED', error: quotaMessage })
+            }
+            const other = await agent.post('/api/resume/review')
+            expect(other).to.have.status(502)
+            expect(other.body).to.deep.equal({ error: 'Resume review is unavailable. Try again or edit your profile.' })
+            expect((await agent.get('/api/resume/review')).body).to.deep.equal(saved)
+            expect((await agent.get('/api/resume')).body.filename).to.equal('example-resume.pdf')
+            expect((await agent.get('/api/profile')).body).to.deep.equal(profile)
+        } finally {
+            transport.mock.restore()
+            setResumeProvider(async () => groundedReview())
+            if (previousKey === undefined) delete process.env.GEMINI_API_KEY
+            else process.env.GEMINI_API_KEY = previousKey
+        }
     })
 
     it('cancels a review without changing the profile', async () => {
