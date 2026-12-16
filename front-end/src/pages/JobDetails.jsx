@@ -1,20 +1,27 @@
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { getJobLoginHref } from '../jobs/routes.js'
 import { formatJobDate, formatJobLocation, formatSponsorship, getApplicationHref } from '../jobs/formatters.js'
 import JobMatch from './JobMatch.jsx'
 import './JobDetails.css'
 import { PostItem } from './Discussion.jsx'
 
 export default function JobDetails({
+  signedOut = false, initialDraft, onSignInAgain,
   job, application, status = 'ready', onRetry, onSaveToTracker, onOpenAnalysis, onOpenDiscussion,
   matchResource, onMatchRetry, onMatchGenerate, onCompleteProfile, recentPosts = [],
 }) {
   // Issue #66: Save to Tracker form state
-  const [showSaveForm, setShowSaveForm] = useState(false)
-  const [saveStage, setSaveStage] = useState('Saved')
-  const [saveNote, setSaveNote] = useState('')
+  const [showSaveForm, setShowSaveForm] = useState(Boolean(initialDraft))
+  const [saveStage, setSaveStage] = useState(initialDraft?.stage ?? 'Saved')
+  const [saveNote, setSaveNote] = useState(initialDraft?.note ?? '')
   const [saveResult, setSaveResult] = useState(null)
   const [savePending, setSavePending] = useState(false)
+  const signInButton = useRef(null)
+
+  useEffect(() => {
+    if (saveResult?.signInRequired) signInButton.current?.focus()
+  }, [saveResult])
 
   async function handleSave() {
     if (!onSaveToTracker || savePending) return
@@ -105,7 +112,9 @@ export default function JobDetails({
       </dl>
 
       <div className="job-actions">
-        {application ? (
+        {signedOut && !showSaveForm ? (
+          <a href={getJobLoginHref(job.id)}>Sign in to save</a>
+        ) : application ? (
           <a href={trackerHref}>In Tracker: {application.stage}</a>
         ) : <button
           type="button"
@@ -113,7 +122,7 @@ export default function JobDetails({
             setShowSaveForm(true)
             setSaveResult(null)
           }}
-          disabled={!onSaveToTracker}
+          disabled={!onSaveToTracker || showSaveForm}
           aria-describedby={actionsUnavailable ? 'job-action-availability' : undefined}
         >
           Save to Tracker
@@ -134,6 +143,7 @@ export default function JobDetails({
           <label htmlFor="save-tracker-stage">Application Stage</label>
           <select
             id="save-tracker-stage"
+            className="ui-field"
             value={saveStage}
             onChange={(event) => setSaveStage(event.target.value)}
           >
@@ -148,6 +158,7 @@ export default function JobDetails({
           <label htmlFor="save-tracker-note">Optional Note</label>
           <textarea
             id="save-tracker-note"
+            className="ui-field"
             value={saveNote}
             onChange={(event) => setSaveNote(event.target.value)}
             placeholder="Add a note about this application"
@@ -155,9 +166,14 @@ export default function JobDetails({
           />
 
           <div className="job-actions">
-            <button type="button" onClick={handleSave}>
-              Save
-            </button>
+            {saveResult?.signInRequired ? (
+              <button type="button" ref={signInButton} aria-describedby="save-tracker-message"
+                onClick={() => onSignInAgain({ stage: saveStage, note: saveNote })}>
+                Sign in to save
+              </button>
+            ) : (
+              <button type="button" onClick={handleSave} disabled={savePending}>Save</button>
+            )}
 
             <button type="button" onClick={handleCancelSave}>
               Cancel
@@ -169,7 +185,8 @@ export default function JobDetails({
       {/* Issue #66: Save result and Tracker navigation */}
       {saveResult && (
         <div role="status">
-          <p>{saveResult.message}</p>
+          <p id="save-tracker-message">{saveResult.signInRequired
+            ? 'Please sign in again to save this job.' : saveResult.message}</p>
 
           {saveResult.ok && (
             <a href={trackerHref ?? '#/tracker'}>View Tracker</a>

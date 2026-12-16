@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAppState } from '../data/useAppState.js'
 import './Auth.css'
 
-function LogIn() {
+function LogIn({ jobHref, onSuccess }) {
   const { logIn } = useAppState()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -15,7 +15,8 @@ function LogIn() {
     setSubmitting(true)
     try {
       await logIn(email.trim(), password)
-      window.location.hash = '#/home'
+      onSuccess?.()
+      window.location.hash = jobHref || '#/home'
     } catch (problem) {
       setError(problem.message)
       setPassword('')
@@ -26,7 +27,7 @@ function LogIn() {
   return (
     <section className="auth">
       <p className="auth-logo">CareerHive</p>
-      <a className="auth-back" href="#/welcome">&lt; Back</a>
+      <a className="auth-back" href={jobHref || '#/welcome'}>&lt; Back</a>
       <h1>Log In</h1>
       <form className="auth-form" onSubmit={handleSubmit}>
         <label htmlFor="login-email">Email</label>

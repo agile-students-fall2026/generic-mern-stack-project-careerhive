@@ -1137,6 +1137,94 @@ test('failed Tracker removal keeps the application and shows an error', async ()
   )
 })
 
+async function logInFromListing() {
+  await waitFor(() => document.querySelector('#login-email'))
+  await type(document.querySelector('#login-email'), 'student@example.test')
+  await type(document.querySelector('#login-password'), 'example-password')
+  await click(button('Log In'))
+  await waitFor(() => document.querySelector('#job-title'))
+}
+
+test('a guest can sign in from a job and explicitly save that same job', async () => {
+  applicationStore = []
+  profileStore = structuredClone(signedOutProfile)
+  await mount(detailRoute(1))
+  const link = () => document.querySelector('.job-actions a[href^="#/login"]')
+  await waitFor(link)
+  assert.equal(link().textContent, 'Sign in to save')
+  assert.equal(button('Save to Tracker'), undefined)
+  assert.equal(document.querySelector('#save-tracker-note'), null)
+  await click(link())
+  await logInFromListing()
+  assert.equal(window.location.hash, '#' + detailRoute(1))
+  assert.equal(document.querySelector('#job-title').textContent, jobs[1].title)
+  assert.equal(applicationStore.length, 0)
+  await click(button('Save to Tracker'))
+  await click(button('Save'))
+  await waitFor(() => contains('In Tracker: Saved'))
+  assert.deepEqual(applicationStore.map(item => item.jobId), [jobs[1].id])
+})
+
+for (const outcome of ['same account', 'another account', 'back without logging in']) {
+  test(`after a 401, only the original account can resume the draft — ${outcome}`, async () => {
+    const sameAccount = outcome === 'same account'
+    applicationStore = []
+    if (sameAccount) profileStore.id = 'profile-second-account'
+    const original = globalThis.fetch
+    globalThis.fetch = (url, options = {}) => {
+      if (String(url) === '/api/applications' && options.method === 'POST') {
+        return Promise.resolve(response({ error: 'Please sign in to save jobs.' }, 401))
+      }
+      return original(url, options)
+    }
+    await mount(detailRoute(0))
+    await waitFor(() => button('Save to Tracker'))
+    await click(button('Save to Tracker'))
+    await act(async () => {
+      const stage = document.querySelector('#save-tracker-stage')
+      stage.value = 'Preparing'
+      stage.dispatchEvent(new window.Event('change', { bubbles: true }))
+      const note = document.querySelector('#save-tracker-note')
+      Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(note, 'Private draft')
+      note.dispatchEvent(new window.Event('input', { bubbles: true }))
+    })
+    await click(button('Save'))
+    await waitFor(() => contains('Please sign in again'))
+    assert.equal(document.activeElement, button('Sign in to save'))
+    assert.equal(button('Save to Tracker').disabled, true)
+    globalThis.fetch = original
+    await click(button('Sign in to save'))
+    await waitFor(() => document.querySelector('#login-email'))
+    assert.equal(window.location.hash, '#/login?jobId=' + encodeURIComponent(jobs[0].id))
+    if (outcome === 'back without logging in') {
+      await click(document.querySelector('.auth-back'))
+      await waitFor(() => document.querySelector('#job-title'))
+    } else {
+      await logInFromListing()
+    }
+    assert.equal(window.location.hash, '#' + detailRoute(0))
+    assert.equal(applicationStore.length, 0)
+    if (outcome === 'back without logging in') {
+      assert.equal(document.querySelector('#save-tracker-note'), null)
+      assert.equal(button('Save to Tracker'), undefined)
+      assert.ok(contains('Sign in to save'))
+      return
+    }
+    if (!sameAccount) {
+      assert.equal(document.querySelector('#save-tracker-note'), null)
+      await click(button('Save to Tracker'))
+      assert.equal(document.querySelector('#save-tracker-stage').value, 'Saved')
+      assert.equal(document.querySelector('#save-tracker-note').value, '')
+      return
+    }
+    assert.equal(document.querySelector('#save-tracker-stage').value, 'Preparing')
+    assert.equal(document.querySelector('#save-tracker-note').value, 'Private draft')
+    await click(button('Save'))
+    await waitFor(() => contains('In Tracker: Preparing'))
+    assert.equal(applicationStore.length, 1)
+    assert.equal(applicationStore[0].note, 'Private draft')
+  })
+}
 
 test('failed Save to Tracker preserves the selected stage and note draft', async () => {
   const job = jobs.find(item =>
