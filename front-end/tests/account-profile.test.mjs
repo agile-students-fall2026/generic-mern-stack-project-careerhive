@@ -120,7 +120,7 @@ test('requests and completes password recovery through Express with retry and li
   let link, release, requestCount = 0, resetCount = 0
   const held = new Promise(resolve => { release = resolve })
   const fetchThroughVite = globalThis.fetch
-  app.locals.passwordResetDemo = { email, origin, deliver: url => { link = url } }
+  app.locals.passwordReset = { onlyEmail: email, origin, deliver: url => { link = url } }
   globalThis.fetch = async (path, options) => {
     if (path === '/api/forgot-password' && ++requestCount === 1) {
       await held
@@ -146,7 +146,7 @@ test('requests and completes password recovery through Express with retry and li
     await waitFor(() => document.querySelector('[role="alert"]')?.textContent === 'Please try again.')
     assert.equal(document.getElementById('recovery-email').value, email)
     await click('Send reset link')
-    await waitFor(() => document.querySelector('[role="status"]')?.textContent.includes('check your inbox'))
+    await waitFor(() => document.querySelector('[role="status"]')?.textContent.includes('check your inbox and spam folder'))
     assert.ok(calls.includes('POST /api/forgot-password'))
 
     await navigate('/reset-password')
@@ -169,7 +169,7 @@ test('requests and completes password recovery through Express with retry and li
     await waitFor(() => window.location.hash === '#/login')
   } finally {
     release()
-    delete app.locals.passwordResetDemo
+    delete app.locals.passwordReset
     globalThis.fetch = fetchThroughVite
   }
 })

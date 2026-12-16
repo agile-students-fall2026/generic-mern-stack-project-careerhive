@@ -65,7 +65,12 @@ JWT_SECRET=YOUR_GENERATED_SECRET
 GEMINI_API_KEY=YOUR_GEMINI_API_KEY
 GEMINI_MODEL=gemini-flash-lite-latest
 MATCH_DEMO_MODE=0
+APP_URL=http://DROPLET_IP:3000
+BREVO_API_KEY=YOUR_BREVO_API_KEY
+RESET_EMAIL_FROM=YOUR_VERIFIED_BREVO_SENDER
 ```
+
+The last three values turn on password reset emails. Without all three, **Forgot password?** says recovery is unavailable and the rest of the app works. Emails go through Brevo's HTTPS API because the Droplet blocks outgoing SMTP ports. Links expire after 15 minutes and stop working when Express restarts.
 
 Actual credentials are configured directly on the server and must not be committed to GitHub. The JWT signing secret is generated independently for production.
 

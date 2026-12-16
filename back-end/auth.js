@@ -296,7 +296,7 @@ auth.post(['/signup', '/login'], express.json(), async (req, res) => {
 })
 
 auth.post(resetPaths, (req, res, next) => {
-  if (!req.app.locals.passwordResetDemo) {
+  if (!req.app.locals.passwordReset) {
     return res.status(503).json({
       error: 'Password recovery is unavailable right now.',
     })
@@ -315,9 +315,10 @@ auth.post('/forgot-password', async (req, res) => {
   }
 
   const state = req.app.locals.accountAuth
-  const delivery = req.app.locals.passwordResetDemo
+  const delivery = req.app.locals.passwordReset
 
-  const account = address === delivery.email
+  // The local demo sets onlyEmail to limit recovery to one test account.
+  const account = !delivery.onlyEmail || address === delivery.onlyEmail
     ? await state.store.findByEmail(address)
     : null
 
@@ -329,14 +330,21 @@ auth.post('/forgot-password', async (req, res) => {
     if (!pending || now - pending.issuedAt >= resendCooldown) {
       const token = randomBytes(32).toString('base64url')
 
-      delivery.deliver(
-        new URL('/#/reset-password?token=' + token, delivery.origin).href
-      )
+      const link = new URL('/#/reset-password?token=' + token, delivery.origin).href
 
-      state.resets.set(id, {
+      const issued = {
+        email: address,
         digest: resetDigest(token),
         expiresAt: now + resetLifetime,
         issuedAt: now,
+      }
+
+      state.resets.set(id, issued)
+
+      // Reply without waiting, so response time does not reveal whether the account exists.
+      Promise.resolve(delivery.deliver(link, address)).catch(error => {
+        console.error('Password reset email failed:', error.message)
+        if (state.resets.get(id) === issued) state.resets.delete(id)
       })
     }
   }
@@ -348,17 +356,10 @@ auth.post('/reset-password', async (req, res) => {
   const { token, password, confirmPassword } = req.body ?? {}
   const state = req.app.locals.accountAuth
 
-  const account = await state.store.findByEmail(
-    req.app.locals.passwordResetDemo.email
-  )
+  const digest = typeof token === 'string' ? resetDigest(token) : null
+  const [id, reset] = [...state.resets].find(([, issued]) => issued.digest === digest) ?? []
 
-  const id = account ? String(account._id) : null
-  const reset = state.resets.get(id)
-
-  if (!reset || Date.now() >= reset.expiresAt
-    || typeof token !== 'string'
-    || !/^[A-Za-z0-9_-]{43}$/.test(token)
-    || resetDigest(token) !== reset.digest) {
+  if (!reset || Date.now() >= reset.expiresAt) {
     return res.status(400).json({
       error: 'This reset link is invalid or has expired.',
     })
@@ -373,7 +374,9 @@ auth.post('/reset-password', async (req, res) => {
   // Consume the link before awaiting the database update.
   state.resets.delete(id)
 
-  const changed = await state.store.replacePassword(
+  const account = await state.store.findByEmail(reset.email)
+
+  const changed = account && await state.store.replacePassword(
     account,
     passwordCredentials(password)
   )

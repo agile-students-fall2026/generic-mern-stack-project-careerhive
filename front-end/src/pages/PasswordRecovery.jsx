@@ -51,7 +51,7 @@ export default function PasswordRecovery({ reset = false, token }) {
       {success ? (
         <>
           <p className="auth-lead" ref={status} tabIndex={-1} role="status">
-            {reset ? 'Your password has been reset.' : 'If an account exists for that email, check your inbox for a reset link.'}
+            {reset ? 'Your password has been reset.' : 'If an account exists for that email, check your inbox and spam folder for a reset link.'}
           </p>
           <a className="ui-button auth-link-button" href="#/login">Log In</a>
         </>
