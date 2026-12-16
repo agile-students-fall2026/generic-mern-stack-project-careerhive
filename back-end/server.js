@@ -2,6 +2,7 @@
 import { mongoDiscussions } from './discussion-store.js'
 import { configureAuth } from './auth.js'
 import { mongoAccounts } from './account-store.js'
+import { configureResetEmail } from './resetEmail.js'
 import server from './app.js'
 
 import { connectDatabase, disconnectDatabase } from './db.js'
@@ -129,15 +130,18 @@ try {
 
   if (resetDemo) {
 
-    server.locals.passwordResetDemo = {
+    server.locals.passwordReset = {
 
-      email: 'reset-demo@example.test',
+      onlyEmail: 'reset-demo@example.test',
 
       origin: 'http://127.0.0.1:' + actualPort,
 
       deliver: url => console.log('Demo password reset link: ' + url),
 
     }
+  } else {
+
+    server.locals.passwordReset = configureResetEmail(process.env)
   }
 
   console.log(`Server running on port: ${actualPort}`)

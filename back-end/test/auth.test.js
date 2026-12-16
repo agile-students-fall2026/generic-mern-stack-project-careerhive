@@ -1,10 +1,12 @@
 import { expect } from 'chai'
+import { mock } from 'node:test'
 import mongoose from 'mongoose'
 
 import app from '../test-support/app.js'
 import { mockJobCollection } from '../test-support/job-catalog.js'
 import { connectDatabase, disconnectDatabase } from '../db.js'
 import Profile from '../models/Profile.js'
+import { configureResetEmail } from '../resetEmail.js'
 
 
 describe('account profiles', function () {
@@ -50,11 +52,11 @@ describe('account profiles', function () {
       link = undefined
       now = readClock()
       Date.now = () => now
-      app.locals.passwordResetDemo = { email: input.email, origin, deliver: url => { link = url } }
+      app.locals.passwordReset = { onlyEmail: input.email, origin, deliver: url => { link = url } }
     })
     afterEach(() => {
       Date.now = readClock
-      delete app.locals.passwordResetDemo
+      delete app.locals.passwordReset
     })
 
     it('changes the password once, preserves the profile and revokes only its sessions', async () => {
@@ -104,11 +106,49 @@ describe('account profiles', function () {
       expect((await send('login', input)).status).to.equal(200)
     })
 
-    it('rejects invalid input, unsupported methods and requests when the demo is off', async () => {
+    it('emails each account its own link and allows a retry after delivery fails', async () => {
+      const other = account('RecoveryOther' + recoveryCase)
+      await send('signup', input)
+      await send('signup', other)
+      const realFetch = globalThis.fetch
+      const sent = []
+      let status = 500
+      globalThis.fetch = (url, options) => {
+        if (!String(url).startsWith('https://api.brevo.com/')) return realFetch(url, options)
+        sent.push({ key: options.headers['api-key'], ...JSON.parse(options.body) })
+        return Promise.resolve(new Response('{}', { status }))
+      }
+      const logged = mock.method(console, 'error', () => {})
+      try {
+        expect(configureResetEmail({ APP_URL: origin, BREVO_API_KEY: 'synthetic-key' })).to.equal(undefined)
+        app.locals.passwordReset = configureResetEmail({
+          APP_URL: origin, BREVO_API_KEY: 'synthetic-key', RESET_EMAIL_FROM: 'team@example.test',
+        })
+        expect(await request(input.email)).to.include({ status: 202 })
+        await new Promise(resolve => setImmediate(resolve))
+        expect(logged.mock.calls.map(call => call.arguments.join(' '))).to.deep.equal([
+          'Password reset email failed: Email provider returned HTTP 500.',
+        ])
+        status = 201
+        for (const email of [input.email, other.email, 'nobody@example.test']) await request(email)
+        expect(sent.map(message => message.to[0].email)).to.deep.equal([input.email, input.email, other.email])
+        expect(sent[1]).to.include({ key: 'synthetic-key' })
+        expect(sent[1].sender.email).to.equal('team@example.test')
+        link = sent[2].textContent.match(/http\S+/)[0]
+        expect((await reset(tokenFromLink())).status).to.equal(200)
+        expect((await send('login', { ...other, password: 'new-password' })).status).to.equal(200)
+        expect((await send('login', input)).status).to.equal(200)
+      } finally {
+        globalThis.fetch = realFetch
+        logged.mock.restore()
+      }
+    })
+
+    it('rejects invalid input, unsupported methods and requests when recovery is off', async () => {
       expect((await request('invalid')).status).to.equal(400)
       expect((await reset({})).status).to.equal(400)
       for (const path of ['forgot-password', 'reset-password']) expect((await send(path)).status).to.equal(405)
-      delete app.locals.passwordResetDemo
+      delete app.locals.passwordReset
       expect((await request(input.email)).status).to.equal(503)
       expect((await reset('not-a-token')).status).to.equal(503)
       expect(link).to.equal(undefined)
