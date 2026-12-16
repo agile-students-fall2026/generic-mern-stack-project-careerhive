@@ -1,10 +1,74 @@
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { getJobLoginHref } from '../jobs/routes.js'
 import { formatJobDate, formatJobLocation, formatSponsorship, getApplicationHref } from '../jobs/formatters.js'
 import JobMatch from './JobMatch.jsx'
 import './JobDetails.css'
 import { PostItem } from './Discussion.jsx'
+
+const descriptionPreviewLimit = 650
+
+function DescriptionParagraphs({ paragraphs }) {
+  return paragraphs.map((paragraph, index) => (
+    <p className="job-description-paragraph" key={index}>{paragraph}</p>
+  ))
+}
+
+function JobDescription({ paragraphs = [], imported }) {
+  if (!paragraphs?.length) return <p>A description is not available for this listing.</p>
+  if (!imported) return <DescriptionParagraphs paragraphs={paragraphs} />
+
+  const text = paragraphs.join('\n\n')
+  if (text.length <= descriptionPreviewLimit) return <DescriptionParagraphs paragraphs={paragraphs} />
+
+  const paragraphEnd = text.lastIndexOf('\n\n', descriptionPreviewLimit)
+  const wordEnd = text.lastIndexOf(' ', descriptionPreviewLimit)
+  const split = [paragraphEnd, wordEnd].find(index => index >= descriptionPreviewLimit / 2) ?? descriptionPreviewLimit
+  const end = text.codePointAt(split - 1) > 0xffff ? split + 1 : split
+
+  return <ExpandableDescription
+    preview={text.slice(0, end).trimEnd().split('\n\n')}
+    remainder={text.slice(end).trimStart().split('\n\n')}
+  />
+}
+
+function ExpandableDescription({ preview, remainder }) {
+  const [expanded, setExpanded] = useState(false)
+  const remainderId = useId()
+  const remainderRef = useRef(null)
+  const buttonRef = useRef(null)
+  const focusAfterToggle = useRef(false)
+
+  useEffect(() => {
+    if (!focusAfterToggle.current) return
+    focusAfterToggle.current = false
+    const target = expanded ? remainderRef.current : buttonRef.current
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: expanded ? 'start' : 'nearest' })
+  }, [expanded])
+
+  return (
+    <>
+      <DescriptionParagraphs paragraphs={preview} />
+      <div id={remainderId} ref={remainderRef} hidden={!expanded} tabIndex={-1}>
+        <DescriptionParagraphs paragraphs={remainder} />
+      </div>
+      <button
+        type="button"
+        ref={buttonRef}
+        className="job-text-action"
+        aria-controls={remainderId}
+        aria-expanded={expanded}
+        onClick={() => {
+          focusAfterToggle.current = true
+          setExpanded(!expanded)
+        }}
+      >
+        {expanded ? 'Show less' : 'Show full description'}
+      </button>
+    </>
+  )
+}
 
 export default function JobDetails({
   signedOut = false, initialDraft, onSignInAgain,
@@ -88,6 +152,15 @@ export default function JobDetails({
   }
 
   const applicationHref = getApplicationHref(job.applicationUrl)
+  const imported = job.source?.provider === 'greenhouse'
+  const postedAt = formatJobDate(job.postedAt)
+  const deadline = formatJobDate(job.deadline)
+  const lastCheckedAt = formatJobDate(job.source?.lastCheckedAt)
+  const applyLink = applicationHref ? (
+    <a href={applicationHref} target="_blank" rel="noopener noreferrer">
+      {imported ? 'View full listing and apply' : 'Apply on Company Site'}
+    </a>
+  ) : <p>Application link unavailable</p>
   const trackerHref = application ? `#/tracker?application=${encodeURIComponent(application.id)}` : null
   const actionsUnavailable = (!application && !onSaveToTracker) || (!matchResource && !onOpenAnalysis) || !onOpenDiscussion
 
@@ -100,18 +173,31 @@ export default function JobDetails({
         <div>
           <h1 id="job-title">{job.title}</h1>
           <p className="job-company">{job.company}</p>
-          <p className="job-location">{formatJobLocation(job)}</p>
+          <p className="job-location">{imported && (!job.workArrangement || job.workArrangement === 'unknown')
+            ? job.location : formatJobLocation(job)}</p>
         </div>
       </header>
 
       <dl className="job-metadata">
-        <div><dt>Deadline</dt><dd>{formatJobDate(job.deadline) ?? 'Not listed'}</dd></div>
-        <div><dt>Posted</dt><dd>{formatJobDate(job.postedAt) ?? 'Not listed'}</dd></div>
-        <div><dt>Work authorization</dt><dd>{job.workAuthorization || formatSponsorship(job.sponsorsVisa)}</dd></div>
-        <div><dt>Pay</dt><dd>{job.pay || 'Not listed'}</dd></div>
+        {imported && <div><dt>Source</dt><dd>Greenhouse</dd></div>}
+        {imported && lastCheckedAt && (
+          <div><dt>Last checked</dt><dd>{lastCheckedAt}</dd></div>
+        )}
+        {(!imported || postedAt) && <div><dt>Posted</dt><dd>{postedAt ?? 'Not listed'}</dd></div>}
+        {(!imported || deadline) && <div><dt>Deadline</dt><dd>{deadline ?? 'Not listed'}</dd></div>}
+        {(!imported || job.pay) && <div><dt>Pay</dt><dd>{job.pay || 'Not listed'}</dd></div>}
+        {imported && job.workAuthorization && (
+          <div className="job-metadata-authorization">
+            <dt>Work authorization · employer wording</dt><dd><q>{job.workAuthorization}</q></dd>
+          </div>
+        )}
+        {!imported && (
+          <div><dt>Work authorization</dt><dd>{job.workAuthorization || formatSponsorship(job.sponsorsVisa)}</dd></div>
+        )}
       </dl>
 
       <div className="job-actions">
+        {imported && applyLink}
         {signedOut && !showSaveForm ? (
           <a href={getJobLoginHref(job.id)}>Sign in to save</a>
         ) : application ? (
@@ -128,11 +214,7 @@ export default function JobDetails({
           Save to Tracker
         </button>}
 
-        {applicationHref ? (
-          <a href={applicationHref} target="_blank" rel="noopener noreferrer">
-            Apply on Company Site
-          </a>
-        ) : <p>Application link unavailable</p>}
+        {!imported && applyLink}
       </div>
 
       {/* Issue #66: Choose stage and note before saving */}
@@ -231,18 +313,18 @@ export default function JobDetails({
       )}
 
       <section className="job-content" aria-labelledby="job-description-title">
-        <h2 id="job-description-title">About the Role</h2>
-        {job.description?.length
-          ? job.description.map((paragraph, index) => <p key={index}>{paragraph}</p>)
-          : <p>A description is not available for this listing.</p>}
+        <h2 id="job-description-title">{imported ? 'Job description' : 'About the Role'}</h2>
+        <JobDescription key={job.id} paragraphs={job.description} imported={imported} />
       </section>
 
-      <section className="job-content" aria-labelledby="job-requirements-title">
-        <h2 id="job-requirements-title">Requirements</h2>
-        {job.requirements?.length
-          ? <ul>{job.requirements.map((requirement, index) => <li key={index}>{requirement}</li>)}</ul>
-          : <p>Requirements are not listed.</p>}
-      </section>
+      {!imported && (
+        <section className="job-content" aria-labelledby="job-requirements-title">
+          <h2 id="job-requirements-title">Requirements</h2>
+          {job.requirements?.length
+            ? <ul>{job.requirements.map((requirement, index) => <li key={index}>{requirement}</li>)}</ul>
+            : <p>Requirements are not listed.</p>}
+        </section>
+      )}
 
       <section className="job-content" aria-labelledby="job-discussion-title">
         <h2 id="job-discussion-title">Discussion</h2>

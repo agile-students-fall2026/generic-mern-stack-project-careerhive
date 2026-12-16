@@ -192,7 +192,7 @@ function App() {
         <a href="#/home" aria-label="CareerHive — Home">CareerHive</a>
       </header>
       {menuOpen && <Menu onClose={() => setMenuOpen(false)} onLogOut={logOut} logoutError={logoutError} />}
-      <p className="demo-notice">Fictional listings. Application links open example pages.</p>
+      <p className="demo-notice">Sample listings link to example pages.</p>
       {path === '/profile-setup' ? (
         <ProfileSetup />
       ) : path === '/home' ? (

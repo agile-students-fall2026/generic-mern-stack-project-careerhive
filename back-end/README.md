@@ -75,6 +75,19 @@ These collection names and identifiers are proposed integration conventions. Fea
 
 The shared `seedMissingRecords()` helper is available for other datasets that only insert missing records.
 
+### Stripe Greenhouse pilot
+
+Run the preview from `back-end/` and review the listed jobs before applying it to the intended database.
+
+```sh
+npm run jobs:import-greenhouse
+npm run jobs:import-greenhouse -- --apply
+```
+
+Edit `data/greenhouse-pilot.json` to change the reviewed posts and skills. The importer stores the full public description as plain text, shows dates and pay when available, and quotes explicit work-authorization wording. Repeating an import refreshes the same IDs. Missing posts are reported and their catalog and Tracker records remain available.
+
+Add `--sample` to review ten reproducibly sampled English-language postings from Stripe, Cloudflare, Figma, and Anthropic alongside the pilot. Applying the sample requires the isolated test database. The regular apply command imports the three reviewed Stripe jobs.
+
 Tests must use isolated test credentials and databases. Never clear shared development collections or run destructive database resets against shared data.
 
 ## Current Access Status

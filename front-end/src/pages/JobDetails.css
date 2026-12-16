@@ -45,6 +45,11 @@
   gap: 16px;
 }
 
+.job-metadata > .job-metadata-authorization {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
 .job-metadata dt {
   color: var(--color-muted);
 }
@@ -125,6 +130,11 @@
 
 .job-content {
   margin-top: 28px;
+}
+
+.job-description-paragraph {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .job-content ul {

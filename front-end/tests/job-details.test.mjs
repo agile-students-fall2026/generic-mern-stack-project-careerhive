@@ -4,6 +4,7 @@ import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { JSDOM } from 'jsdom'
 import { createServer } from 'vite'
 
 let server
@@ -62,6 +63,40 @@ test('the selected job exposes its complete metadata and safe company-site link'
     assert.match(html, /rel="noopener noreferrer"/)
     assert.match(html, /href="#\/jobs"/)
   })
+})
+
+test('Greenhouse shows available snapshot fields and the whole employer description', async () => {
+  const imported = { ...job, source: { provider: 'greenhouse' }, deadline: null, pay: null }
+  const html = await render({ job: imported })
+  assert.match(html, /Greenhouse/)
+  assert.match(html, /<dt>Posted<\/dt><dd>Oct 1, 2026/)
+  assert.match(html, /Work authorization · employer wording<\/dt><dd><q>CPT\/OPT accepted; sponsorship available\.<\/q>/)
+  assert.match(html, /View full listing and apply/)
+  assert.match(html, /Job description/)
+  assert.doesNotMatch(html, /Show full description/)
+  assert.ok(imported.description.every(paragraph => html.includes(paragraph)))
+  assert.doesNotMatch(html, /<dt>Deadline|<dt>Pay|Work arrangement not listed/)
+  const missing = await render({ job: { ...imported, description: null } })
+  assert.match(missing, /A description is not available for this listing/)
+})
+
+test('long Greenhouse descriptions keep the disclosure below the whole description', async () => {
+  const longParagraph = 'Build reliable systems with a small team. '.repeat(20).trim()
+  const description = [longParagraph, 'Experience with SQL and data analysis.']
+  const imported = { ...job, source: { provider: 'greenhouse' }, description }
+  const root = JSDOM.fragment(await render({ job: imported }))
+  const toggle = root.querySelector('button[aria-expanded="false"]')
+  const remainder = root.getElementById(toggle.getAttribute('aria-controls'))
+  assert.equal(toggle.textContent, 'Show full description')
+  assert.equal(remainder.hidden, true)
+  assert.equal(remainder.nextElementSibling, toggle)
+  const paragraphs = [...root.querySelectorAll('.job-description-paragraph')]
+  assert.ok(paragraphs[0].textContent.length <= 650)
+  assert.deepEqual(
+    paragraphs.map(paragraph => paragraph.textContent).join(' '),
+    description.join(' '),
+  )
+  assert.match(remainder.textContent, /Experience with SQL and data analysis/)
 })
 
 test('future story entry points are visible but unavailable without working handlers', async () => {
