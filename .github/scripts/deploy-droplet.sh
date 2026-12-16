@@ -20,11 +20,15 @@ if [[ $(git branch --show-current) != master ]] ||
   exit 1
 fi
 
-git fetch --no-tags origin refs/heads/master
-if [[ $(git rev-parse FETCH_HEAD) != "$target_commit" ]]; then
-  echo 'Skipping deployment because master moved to a newer commit.'
-  exit 0
-fi
+check_remote_head() {
+  git fetch --no-tags origin refs/heads/master
+  if [[ $(git rev-parse FETCH_HEAD) != "$target_commit" ]]; then
+    echo 'Skipping deployment because master moved to a newer commit.'
+    exit 0
+  fi
+}
+
+check_remote_head
 
 previous_commit=$(git rev-parse HEAD)
 git merge-base --is-ancestor "$previous_commit" "$target_commit"
@@ -37,11 +41,17 @@ fi
 staging=$(mktemp -d "$PWD/.careerhive-deploy.XXXXXXXX")
 promoting=0
 
+http_ok() {
+  local status
+  status=$(curl --silent --max-time 3 --output /dev/null --write-out '%{http_code}' "$1") &&
+    [[ $status == 200 ]]
+}
+
 wait_for_app() {
   local attempt
   for attempt in {1..15}; do
-    if curl -fsS --max-time 3 http://127.0.0.1:3000/api/health >/dev/null 2>&1 &&
-        curl -fsS --max-time 3 http://127.0.0.1:3000/api/jobs >/dev/null 2>&1; then
+    if http_ok http://127.0.0.1:3000/api/health &&
+        http_ok http://127.0.0.1:3000/api/jobs; then
       return 0
     fi
     sleep 2
@@ -88,6 +98,13 @@ git archive "$target_commit" | tar -x -C "$staging/source"
   npm install --omit=dev --no-package-lock --no-audit --no-fund
 ) </dev/null
 
+index="$staging/source/front-end/dist/index.html"
+if [[ ! -f $index || ! -s $index ]]; then
+  echo 'Expected a nonempty index.html in the staged frontend build.' >&2
+  exit 1
+fi
+
+check_remote_head
 git merge --ff-only "$target_commit"
 promoting=1
 mv -- front-end/dist "$staging/previous-dist"
