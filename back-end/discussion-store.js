@@ -108,9 +108,17 @@ export const mongoDiscussions = {
   async update({ id, authorAccountId, topic, body }) {
     requireConnection()
 
+    const current = await Discussion.findOne({ id, authorAccountId, deletedAt: null })
+      .select('+requestHash')
+      .lean()
+      .exec()
+
+    if (!current) return null
+
+    // Older posts have no stored fingerprint; save it from the original text before the first edit.
     const post = await Discussion.findOneAndUpdate(
-      { id, authorAccountId, deletedAt: null },
-      { topic, body },
+      { _id: current._id, deletedAt: null },
+      { topic, body, requestHash: current.requestHash ?? discussionRequestHash(current) },
       { returnDocument: 'after', runValidators: true }
     ).select('+authorAccountId').lean().exec()
 

@@ -61,12 +61,25 @@ describe('stored discussions', function () {
     expect(marker.author).to.equal(undefined)
   })
 
-  it('protects posts created before request fingerprints were stored', async () => {
+  it('protects older posts without a stored fingerprint through an edit and a delete', async () => {
     const old = { ...input, requestId: 'old-request', body: 'Old post' }
     const created = await mongoDiscussions.create(old)
     await Discussion.updateOne({ id: created.id }, { $unset: { requestHash: 1 } })
 
     expect((await mongoDiscussions.create(old)).id).to.equal(created.id)
+
+    const edited = await mongoDiscussions.update({
+      id: created.id, authorAccountId, topic: 'Update', body: 'Old post, edited',
+    })
+
+    expect(await mongoDiscussions.create(old)).to.deep.equal(edited)
+
+    try {
+      await mongoDiscussions.create({ ...old, topic: 'Update', body: 'Old post, edited' })
+      expect.fail('a retry with the edited text must conflict')
+    } catch (error) {
+      expect(error.code).to.equal('DISCUSSION_REQUEST_CONFLICT')
+    }
 
     await mongoDiscussions.remove({ id: created.id, authorAccountId })
 

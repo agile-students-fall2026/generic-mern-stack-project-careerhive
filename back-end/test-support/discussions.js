@@ -76,7 +76,11 @@ export function createMemoryDiscussionStore() {
         post.id === id && post.authorAccountId === authorAccountId && !post.deletedAt
       )
 
-      return post && publicDiscussion(Object.assign(post, { topic, body }), authorAccountId)
+      if (!post) return null
+
+      post.requestHash ??= discussionRequestHash(post)
+
+      return publicDiscussion(Object.assign(post, { topic, body }), authorAccountId)
     },
 
     async remove({ id, authorAccountId }) {
