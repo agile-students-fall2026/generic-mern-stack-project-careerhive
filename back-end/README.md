@@ -84,7 +84,7 @@ npm run jobs:import-greenhouse
 npm run jobs:import-greenhouse -- --apply
 ```
 
-Edit `data/greenhouse-pilot.json` to change the reviewed posts and skills. The importer stores the full public description as plain text, shows dates and pay when available, and quotes explicit work-authorization wording. Repeating an import refreshes the same IDs. Missing posts are reported and their catalog and Tracker records remain available.
+Edit `data/greenhouse-pilot.json` to change the reviewed posts and skills. The importer stores the full public description as plain text, shows dates and pay when available, and quotes explicit work-authorization wording. Repeating an import refreshes the same IDs. Missing posts and posts without a description are reported, and their catalog and Tracker records remain available. Reviewed pay appears only while the employer page still contains its `wording`. When the preview reports unconfirmed pay, check the employer page and update `label` and `wording` together.
 
 Add `--sample` to review ten reproducibly sampled English-language postings from Stripe, Cloudflare, Figma, and Anthropic alongside the pilot. Applying the sample requires the isolated test database. The regular apply command imports the three reviewed Stripe jobs.
 

@@ -23,21 +23,21 @@ function normalizePost(board, post, detail, selection, lastCheckedAt) {
     throw new Error(`Invalid title, location, or employer link on Greenhouse post ${post.id}.`)
   }
   const id = `greenhouse:${board.token}:${post.id}`
-  const fullDescription = descriptionParagraphs(detail.content || post.content)
-  const { requirements = [], skillWeights, pay: reviewedPay } = selection ?? {}
-  const metadata = descriptionMetadata(fullDescription, detail.pay_input_ranges)
-  const pay = metadata.pay || reviewedPay
+  const description = [detail.content, post.content].map(descriptionParagraphs)
+    .find(paragraphs => /[\p{L}\p{N}]/u.test(paragraphs.join(''))) ?? []
+  const { requirements = [], skillWeights } = selection ?? {}
+  const { workAuthorization, pay } = descriptionMetadata(description, detail.pay_input_ranges)
   const postedAt = listingDay(detail.first_published ?? post.first_published)
   const deadline = listingDay(Object.hasOwn(detail, 'application_deadline') ? detail.application_deadline : post.application_deadline)
   return {
     id, title, location, company: board.company, applicationUrl: url.href,
-    description: fullDescription, requirements,
+    description, requirements,
     source: { provider: 'greenhouse', board: board.token, postId: post.id, lastCheckedAt },
     ...(selection && { jobType: 'internship' }),
     ...(postedAt && { postedAt }),
     ...(deadline && { deadline }),
     ...(pay && { pay }),
-    ...(metadata.workAuthorization && { workAuthorization: metadata.workAuthorization }),
+    ...(workAuthorization && { workAuthorization }),
     ...(Object.keys(skillWeights ?? {}).length && {
       match: { jobId: id, skillWeights, keyQualifications: requirements },
     }),
@@ -62,6 +62,18 @@ async function readBoard(base, fetchFeed) {
   return posts
 }
 
+// Reviewed pay comes from the employer page, so keep it only while that page still has the reviewed wording.
+async function confirmReviewedPay(url, { label, wording }, fetchFeed) {
+  try {
+    const response = await fetchFeed(url, { signal: AbortSignal.timeout(10000) })
+    if (!response.ok) return undefined
+    const text = descriptionParagraphs(await response.text()).join(' ').replace(/\s+/g, ' ')
+    return text.includes(wording) ? label : undefined
+  } catch {
+    return undefined
+  }
+}
+
 function samplePostIds(posts, count, curated) {
   return [...posts].filter(([id, post]) =>
     !Object.hasOwn(curated, id) && post.internal_job_id && post.language === 'en' && typeof post.content === 'string',
@@ -72,6 +84,8 @@ function samplePostIds(posts, count, curated) {
 export async function previewGreenhouseJobs(fetchFeed = fetch, { sample = false } = {}) {
   const jobs = []
   const missing = []
+  const empty = []
+  const unconfirmedPay = []
   const lastCheckedAt = new Date()
   for (const board of sample ? [stripe, ...sampleBoards] : [stripe]) {
     const base = `https://boards-api.greenhouse.io/v1/boards/${board.token}/jobs`
@@ -93,10 +107,20 @@ export async function previewGreenhouseJobs(fetchFeed = fetch, { sample = false 
       if (!response.ok) throw new Error(`Greenhouse post ${id} returned HTTP ${response.status}.`)
       const detail = await response.json().catch(() => null)
       if (detail?.id !== post.id) throw new Error(`Invalid details for Greenhouse post ${id}.`)
-      jobs.push(normalizePost(board, post, detail, curated[id], lastCheckedAt))
+      const job = normalizePost(board, post, detail, curated[id], lastCheckedAt)
+      if (!job.description.length) {
+        empty.push(id)
+        continue
+      }
+      if (!job.pay && curated[id]?.pay) {
+        const pay = await confirmReviewedPay(job.applicationUrl, curated[id].pay, fetchFeed)
+        if (pay) job.pay = pay
+        else unconfirmedPay.push(id)
+      }
+      jobs.push(job)
     }
   }
-  return { jobs, missing }
+  return { jobs, missing, empty, unconfirmedPay }
 }
 
 export async function upsertGreenhouseJobs(jobs) {

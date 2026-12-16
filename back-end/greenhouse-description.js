@@ -9,13 +9,14 @@ const paragraphsOptions = {
 }
 const sentences = new Intl.Segmenter('en', { granularity: 'sentence' })
 const authorizationPatterns = [
-  /\b(?:visa|immigration|employment-based) sponsorship\b|\bsponsor(?:s|ed|ing|ship)?\b.{0,30}\b(?:visa|work permit)\b/i,
+  /\b(?:visa|immigration|employment-based) sponsorship\b|\bsponsor(?:s|ed|ing|ship)?\b.{0,30}\b(?:visas?|work permits?)\b/i,
   /\b(?:authori[sz]ed to work|right to work|eligib(?:le|ility) to work)\b/i,
   /\b(?:work authori[sz]ation|work permit)\b/i,
 ]
 const boilerplate = /\b(?:export (?:control|licen[sc]e|laws?)|equal opportunity|reasonable accommodation|genetic information)\b/i
 const roleWording = /\b(?:must|required?|requires|need|without|offer|provide|possess|sponsors?|eligible|availab\w*|unable|cannot|current(?:ly)?|valid|no)\b/i
-const qualifier = /^(?:however|but|except|eligibility|this (?:applies|requirement))\b/i
+const qualifier = /^(?:however|but|except|unless|unfortunately|note|eligibility|this (?:applies|requirement|benefit|policy))\b/i
+const limit = /\b(?:not|only|unless|except\w*|exclu\w*|ineligible|unavailable|unable|cannot)\b|n[’']t\b/i
 
 export function descriptionParagraphs(content) {
   if (typeof content !== 'string') return []
@@ -23,18 +24,36 @@ export function descriptionParagraphs(content) {
   return convert(html, paragraphsOptions).split(/\n{2,}/).map(paragraph => paragraph.trim()).filter(Boolean)
 }
 
-function employerSentences(paragraphs) {
-  return paragraphs.flatMap(paragraph => paragraph.split('\n').flatMap(line => {
-    const parts = Array.from(sentences.segment(line), ({ segment }) => segment.trim().replace(/^[-*•]\s*/, ''))
-    return parts.map((sentence, index) => {
-      let excerpt = sentence
-      for (const next of parts.slice(index + 1, index + 3)) {
-        if (!qualifier.test(next)) break
-        excerpt += ` ${next}`
-      }
-      return { sentence, excerpt }
-    })
-  })).filter(({ excerpt }) => excerpt && excerpt.length <= 360 && !boilerplate.test(excerpt))
+const employerSentences = paragraphs => paragraphs.flatMap(paragraph => paragraph.split('\n').flatMap(line =>
+  Array.from(sentences.segment(line), ({ segment }) => segment.trim().replace(/^[-*•]\s*/, '')))).filter(Boolean)
+
+// Quote every authorization statement with the caveats that follow it, or nothing when a limit is unclear.
+function authorizationExcerpt(lines) {
+  const quoted = []
+  let following = false
+  for (const line of lines) {
+    const stated = !boilerplate.test(line) && authorizationPatterns.some(pattern => pattern.test(line))
+    if (stated || (following && qualifier.test(line))) {
+      quoted.push(line)
+      following = true
+    } else if (limit.test(line) && (following || (/\bsponsorship\b/i.test(line) && !boilerplate.test(line)))) {
+      return undefined
+    } else {
+      following = false
+    }
+  }
+  const excerpt = quoted.join(' ')
+  if (excerpt.length <= 360 && quoted.some(line => roleWording.test(line))) return excerpt
+}
+
+function payExcerpt(lines) {
+  const start = lines.findIndex(line => !boilerplate.test(line) &&
+    /\b(?:base (?:pay|salary|compensation)|salary range|hourly (?:pay|rate)|compensation range)\b/i.test(line) &&
+    /(?:[$£€]|\b(?:USD|CAD|AUD|EUR|GBP)\s*)\s*\d/.test(line))
+  if (start < 0) return undefined
+  const end = lines.findIndex((line, index) => index > start && !qualifier.test(line))
+  const excerpt = lines.slice(start, end < 0 ? undefined : end).join(' ')
+  if (excerpt.length <= 360) return excerpt
 }
 
 function structuredPay(ranges) {
@@ -51,15 +70,8 @@ function structuredPay(ranges) {
 }
 
 export function descriptionMetadata(paragraphs, payRanges) {
-  const snippets = employerSentences(paragraphs)
-  const workAuthorization = authorizationPatterns.map(pattern =>
-    snippets.find(({ sentence }) => pattern.test(sentence) && roleWording.test(sentence))?.excerpt,
-  ).find(Boolean)
-  const pay = structuredPay(payRanges) || snippets.find(({ sentence }) =>
-    /\b(?:base (?:pay|salary|compensation)|salary range|hourly (?:pay|rate)|compensation range)\b/i.test(sentence) &&
-    /(?:[$£€]|\b(?:USD|CAD|AUD|EUR|GBP)\s*)\s*\d/.test(sentence),
-  )?.excerpt
-  return { workAuthorization, pay }
+  const lines = employerSentences(paragraphs)
+  return { workAuthorization: authorizationExcerpt(lines), pay: structuredPay(payRanges) || payExcerpt(lines) }
 }
 
 export function listingDay(value) {

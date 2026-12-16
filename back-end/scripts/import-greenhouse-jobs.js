@@ -12,9 +12,11 @@ if (new Set(args).size !== args.length || args.some(arg => !['--sample', '--appl
   process.exitCode = 1
 } else {
   try {
-    const { jobs, missing } = await previewGreenhouseJobs(fetch, { sample })
+    const { jobs, missing, empty, unconfirmedPay } = await previewGreenhouseJobs(fetch, { sample })
     for (const job of jobs) console.log(job.id, job.title, job.location, job.applicationUrl)
     if (missing.length) console.log(`Missing approved posts (existing records kept): ${missing.join(', ')}.`)
+    if (empty.length) console.log(`Posts without a description (existing records kept): ${empty.join(', ')}.`)
+    if (unconfirmedPay.length) console.log(`Reviewed pay not found on the employer page (pay omitted): ${unconfirmedPay.join(', ')}.`)
     if (apply && jobs.length) {
       await connectDatabase()
       try {

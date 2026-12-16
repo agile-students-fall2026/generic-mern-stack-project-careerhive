@@ -5,7 +5,10 @@
       "Experience with SQL, AI tools for analysis or coding, and collaboration across teams."
     ],
     "skillWeights": { "SQL": 34, "AI tools": 33, "Collaboration": 33 },
-    "pay": "USD 130,000–169,000 annual U.S. base salary"
+    "pay": {
+      "label": "USD 130,000–169,000 annual U.S. base salary",
+      "wording": "The annual US base salary range for this role is $130,000 - $169,000."
+    }
   },
   "8128745": {
     "requirements": [
@@ -13,7 +16,10 @@
       "Programming practice, collaboration on team projects, and critical review of work produced with AI tools."
     ],
     "skillWeights": { "Programming": 34, "Collaboration": 33, "AI tools": 33 },
-    "pay": "USD 123,500 annual U.S. base salary"
+    "pay": {
+      "label": "USD 123,500 annual U.S. base salary",
+      "wording": "The annual US base salary range for this role is $123,500 - $123,500."
+    }
   },
   "8332681": {
     "requirements": [
@@ -21,6 +27,9 @@
       "Experience with design tools such as Figma or Canva, designing user flows, and user-centered design."
     ],
     "skillWeights": { "Design tools": 34, "User flows": 33, "User-centered design": 33 },
-    "pay": "USD 119,600 annual U.S. base salary"
+    "pay": {
+      "label": "USD 119,600 annual U.S. base salary",
+      "wording": "The annual US base salary range for this role is $119,600 - $119,600."
+    }
   }
 }
