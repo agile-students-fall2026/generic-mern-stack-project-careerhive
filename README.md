@@ -26,16 +26,16 @@ International students have another problem on top of that: information about vi
 
 CareerHive brings the main parts of the job search into one app. Users can:
 
-- create a profile with their major, graduation date, skills, interests, preferred job types, and locations
+- create a profile with their major, graduation date, skills, interests, preferred job types, and locations, or fill it in from a résumé PDF and review each field before saving
 - browse and search internships and entry-level jobs
-- filter by job type, location, deadline, and visa sponsorship
+- filter by job type, location, work arrangement, deadline, and visa sponsorship
 - see job details, including deadlines, requirements, the official application link, and sponsorship info
 - save jobs to a personal tracker and move them through stages (Saved, Preparing, Applied, Interview, Offer, Rejected)
 - see all upcoming application deadlines in one list
-- get an AI match analysis that compares their profile with a job description, explains why it might or might not be a good fit, and points out missing skills
+- see how many of a job's listed skills match their profile, and ask for an AI analysis that explains the fit and points out missing skills
 - read and post in a public discussion for each job listing about interview timelines, online assessments, sponsorship, and application updates
 
-To keep the first version realistic, CareerHive focuses only on internships and entry-level jobs and uses a smaller, controlled set of listings instead of pulling postings from every job site.
+To keep the first version realistic, CareerHive focuses only on internships and entry-level jobs. It uses a small, reviewed set of listings instead of pulling postings from every job site. The catalog combines employer postings imported from Greenhouse with fictional sample jobs, whose links open example pages.
 
 ## Core User Journey
 
@@ -68,9 +68,21 @@ Read the [contribution guide](./CONTRIBUTING.md) for team norms, the Git workflo
 
 ## Project Status and Documentation
 
-CareerHive is in Sprint 2. The React front end is in `front-end/`; the Express back end in `back-end/` serves health checks, job listings and mock match analysis. Other API routes are being migrated.
+CareerHive finished its final sprint, Sprint 4, in December 2026. The [live app](http://165.227.217.127:3000/) runs on a DigitalOcean Droplet.
 
-See [UX-DESIGN.md](./UX-DESIGN.md) for the app map, wireframes, and outstanding design and prototype checks. The clickable prototype is on [Figma](https://www.figma.com/proto/R4lliiZKlfzQkVtCScmLcN/CareerHive-Prototype?node-id=75-3&starting-point-node-id=75-3).
+- `front-end/` is the React app.
+- `back-end/` is the Express API. It also serves the built front end.
+- MongoDB Atlas stores accounts, profiles, résumé text, jobs, applications, and discussion posts.
+- Gemini suggests profile fields from a résumé and writes the detailed match analysis. The match score is calculated from saved skills and does not need Gemini.
+
+Password reset is not available on the live site because the app has no email service. It can be tried locally, as described under [Running the back end](#running-the-back-end).
+
+More documentation:
+
+- [DEPLOYMENT.md](./DEPLOYMENT.md): the server, production settings, and automatic deployment
+- [back-end/README.md](./back-end/README.md): database setup, seeding, job import, and API notes
+- [front-end/README.md](./front-end/README.md): front-end structure and tests
+- [UX-DESIGN.md](./UX-DESIGN.md): the app map, wireframes, and design decisions. The clickable prototype is on [Figma](https://www.figma.com/proto/R4lliiZKlfzQkVtCScmLcN/CareerHive-Prototype?node-id=75-3&starting-point-node-id=75-3).
 
 ## Running the front end
 
@@ -86,10 +98,10 @@ Other commands, run inside `front-end/`:
 
 - `npm run build` builds the production version into `front-end/dist/`
 - `npm run lint` checks the code with ESLint
-- `npm test` runs component, DOM-interaction, and local mock-API tests; it does not verify real-browser layout or scrolling
+- `npm test` runs component, DOM-interaction, and local API tests; it does not verify real-browser layout or scrolling
 - `npm run preview` serves the production build locally
 
-See the [frontend README](./front-end/README.md) for the demo routes, mock API, and remaining integration/browser checks.
+See the [front-end README](./front-end/README.md) for more detail.
 
 ## Running the back end
 
@@ -98,16 +110,19 @@ cd back-end
 npm install
 # Set up .env using back-end/README.md before seeding or starting Express.
 npm run db:seed    # populate or refresh the sample MongoDB job catalog
+npm run db:seed-discussions   # add the sample discussion posts
 npm run dev        # API at http://localhost:3000 (restarts on save)
 npm test           # mocha + chai unit tests
 npm run coverage   # c8 coverage report
 ```
 
-Follow the [Atlas setup](./back-end/README.md#local-setup) for `.env` values. Run the back end and `npm run dev` in `front-end/` at the same time. Vite forwards all `/api` requests to Express, including discussion reads and posts. Frontend API tests require dependencies installed in both folders and start their own servers on ephemeral ports.
+Follow the [Atlas setup](./back-end/README.md#local-setup) for the database values in `.env`, and set `JWT_SECRET` as described under [JWT configuration](./back-end/README.md#jwt-configuration). Set `GEMINI_API_KEY` to use résumé review and AI match analysis. The rest of the app works without it.
 
-To serve built files from Express, run `npm run build` in `front-end/`, then `npm start` in `back-end/` and open http://localhost:3000. Express serves the built app and startup APIs. Discussion posts require sign-in and survive page reloads while Express remains running; database persistence belongs to Sprint 3. Whole-sprint acceptance remains tracked in #130.
+Run the back end and `npm run dev` in `front-end/` at the same time. Vite forwards all `/api` requests to Express. Front-end API tests require dependencies installed in both folders and start their own servers on ephemeral ports.
 
-For the Sprint 2 password reset demo, build the frontend and run `PASSWORD_RESET_DEMO=1 npm start` in `back-end/`. Open `http://127.0.0.1:3000`, sign up as `reset-demo@example.test` with a test password, then sign out and select **Forgot password?**. Open the reset link printed in the backend terminal, set a new password, and log in again. The demo listens only on loopback and is off by default. Restarting Express clears the demo account, sessions and reset links. Real email delivery is planned for Sprint 3.
+To run the app the way it is deployed, run `npm run build` in `front-end/`, then `npm start` in `back-end/`, and open http://localhost:3000.
+
+To try password reset locally, build the front end and run `PASSWORD_RESET_DEMO=1 npm start` in `back-end/`. `NODE_ENV` must not be `production`. Open `http://127.0.0.1:3000`, sign up as `reset-demo@example.test` with a test password, then log out and select **Forgot password?**. Open the reset link printed in the back-end terminal, set a new password, and log in again. The demo is off by default, accepts connections only from your own computer, and works only for that account. Restarting Express cancels unused reset links.
 
 ## Running with Docker
 
@@ -125,13 +140,17 @@ Open http://localhost:3000. Write `.env` values without quotes, because Docker k
 ```
 CareerHive/
 ├── front-end/       # React front end (Vite)
-├── back-end/        # Express API, mock JSON data and Mocha/Chai tests
+├── back-end/        # Express API, Mongoose models, seed data and Mocha/Chai tests
 ├── ux-design/       # App map, wireframes, and UX design files
 ├── README.md
 ├── CONTRIBUTING.md
+├── DEPLOYMENT.md
+├── Dockerfile
 └── UX-DESIGN.md
 ```
 
-## Continuous integration
+## Continuous integration and deployment
 
 [GitHub Actions](./.github/workflows/ci.yml) runs on every push and pull request. It runs the back-end tests and the front-end tests, lint and build, using a temporary MongoDB instead of Atlas, so no secrets are needed.
+
+After the tests pass on `master`, the same workflow deploys that commit to the Droplet. It restores the previous version if the new one fails its health check. See [DEPLOYMENT.md](./DEPLOYMENT.md#continuous-deployment-225).
