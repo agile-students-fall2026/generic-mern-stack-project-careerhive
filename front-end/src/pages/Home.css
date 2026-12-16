@@ -9,6 +9,7 @@
     margin-top: var(--space-4);
 }
 
+.home-next-deadline,
 .home-deadline {
     min-height: 44px;
 
@@ -28,10 +29,12 @@
     cursor: pointer;
 }
 
+.home-next-deadline:hover,
 .home-deadline:hover {
     border-color: var(--color-focus);
 }
 
+.home-next-deadline:focus-visible,
 .home-deadline:focus-visible {
     outline: 3px solid var(--color-focus);
     outline-offset: 2px;

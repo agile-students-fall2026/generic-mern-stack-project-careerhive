@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAppState } from '../data/useAppState.js'
 import { getJobs } from '../jobs/api.js'
-import { formatMatchScore } from '../jobs/formatters.js'
+import { formatJobDate, formatMatchScore } from '../jobs/formatters.js'
 import { recommendJobs } from '../jobs/recommendations.js'
 import { useJobMatches } from '../jobs/useJobMatch.js'
 import AuthorizationNote from '../components/AuthorizationNote.jsx'
@@ -83,6 +83,7 @@ function Home() {
     }
 
     const eligible = eligibleDeadlines(appState.applications, jobs, today)
+    const [nextDeadline] = eligible
     const cells = calendarCells(month)
     const chosen = selectedDay === null ? [] : eligible.filter((row) => row.deadline === selectedDay)
 
@@ -100,6 +101,15 @@ function Home() {
             <h2>Upcoming deadlines</h2>
                 <a className="home-link" href="#/deadlines">See all</a>
             </div>
+            {nextDeadline && selectedDay === null && (
+                <button type="button" className="home-next-deadline" onClick={() => setSelectedId(nextDeadline.application.id)}>
+                    <span className="home-deadline-job">
+                        <strong>Next due: {nextDeadline.job.title}</strong>
+                        <span>{nextDeadline.job.company}</span>
+                    </span>
+                    <span>{formatJobDate(nextDeadline.job.deadline)}</span>
+                </button>
+            )}
             <div className="home-calendar">
                 <div className="home-calendar-nav">
                     <div className="home-calendar-move">
@@ -153,7 +163,9 @@ function Home() {
                 </ul>
             ) : null}
             <h2>My applications</h2>
-            {totals.length === 0 ? <p>No applications yet.</p> : (
+            {totals.length === 0 ? (
+                <p>No applications yet. <a href="#/jobs">Browse Jobs</a></p>
+            ) : (
                 <ul className="home-totals">
                     {totals.map((item) => (
                         <li key={item.stage}>

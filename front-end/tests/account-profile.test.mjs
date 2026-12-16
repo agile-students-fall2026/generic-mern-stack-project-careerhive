@@ -438,6 +438,19 @@ test('overlapping auth requests stay ordered and a later failed login preserves 
 })
 
 
+test('Welcome and empty Home link directly to Browse Jobs', async () => {
+  await mount()
+  await waitFor(() => state.status === 'ready')
+  await navigate('/welcome')
+  assert.match(document.querySelector('a[href="#/jobs"]').textContent, /Browse Jobs/)
+  await act(async () => {
+    await state.signUp({ name: 'First Job', email: 'first-job@example.test', password: 'demo-password' })
+  })
+  await navigate('/home')
+  await waitFor(() => document.querySelector('.home a[href="#/jobs"]'))
+  assert.match(document.querySelector('.home a[href="#/jobs"]').textContent, /Browse Jobs/)
+})
+
 test('signing back in restores tracked jobs and their Home calendar deadlines', async () => {
   const job = database.catalog.find(job => job.id === 'hathaway-data-intern')
   const originalDeadline = job.deadline
@@ -462,6 +475,7 @@ test('signing back in restores tracked jobs and their Home calendar deadlines', 
     await navigate('/home')
     const calendarDay = '.home-calendar button[aria-label$=", 1 deadline, today"]'
     await waitFor(() => Boolean(document.querySelector(calendarDay)))
+    assert.match(document.querySelector('.home-next-deadline').textContent, /Next due: Data Analyst Intern/)
     await act(async () => document.querySelector(calendarDay).click())
     assert.match(document.querySelector('.home-deadlines').textContent, /Data Analyst Intern.*Interview/)
   } finally {

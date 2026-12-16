@@ -16,6 +16,7 @@ function Welcome() {
       <div className="auth-actions">
         <a className="ui-button auth-link-button" href="#/signup">Sign Up</a>
         <a className="ui-button ui-button-secondary auth-link-button" href="#/login">Log In</a>
+        <a className="ui-button ui-button-secondary auth-link-button" href="#/jobs">Browse Jobs</a>
       </div>
     </section>
   )
