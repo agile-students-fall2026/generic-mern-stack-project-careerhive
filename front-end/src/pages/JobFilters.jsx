@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import { DEADLINES, DEFAULT_FILTERS, JOB_TYPES } from '../jobs/browse.js'
-import { WORK_ARRANGEMENTS } from '../jobs/formatters.js'
+import { EXPERIENCE_LEVELS, WORK_ARRANGEMENTS } from '../jobs/formatters.js'
 import './JobFilters.css'
 
 export default function JobFilters({ filters, onFiltersChange, locationOptions = [], resultCount, onClose }) {
@@ -69,6 +69,18 @@ export default function JobFilters({ filters, onFiltersChange, locationOptions =
                 <label className="filter-choice" key={value}>
                   <input type="checkbox" checked={arrangements.includes(value)}
                     onChange={() => toggleChoice('workArrangements', value)} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Experience level</legend>
+            <div className="filter-choices">
+              {EXPERIENCE_LEVELS.map(({ value, label }) => (
+                <label className="filter-choice" key={value}>
+                  <input type="checkbox" checked={filters.experienceLevels?.includes(value) ?? false}
+                    onChange={() => toggleChoice('experienceLevels', value)} />
                   <span>{label}</span>
                 </label>
               ))}

@@ -25,6 +25,7 @@
       "Available for the full summer internship."
     ],
     "jobType": "internship",
+    "experienceLevel": "new-graduate",
     "logoUrl": "https://picsum.photos/seed/careerhive-brightspace-software-intern/88/88",
     "applicationUrl": "https://example.com/?job=brightspace-software-intern"
   },
@@ -53,6 +54,7 @@
       "Able to explain findings to a nontechnical audience."
     ],
     "jobType": "internship",
+    "experienceLevel": "new-graduate",
     "logoUrl": "https://picsum.photos/seed/careerhive-hathaway-data-intern/88/88",
     "applicationUrl": "https://example.com/?job=hathaway-data-intern"
   },
@@ -81,6 +83,7 @@
       "Interest in accessible mobile interfaces."
     ],
     "jobType": "internship",
+    "experienceLevel": "new-graduate",
     "logoUrl": "https://picsum.photos/seed/careerhive-coffee-design-intern/88/88",
     "applicationUrl": "https://example.com/?job=coffee-design-intern"
   },
@@ -109,6 +112,7 @@
       "Patient, methodical troubleshooting skills."
     ],
     "jobType": "internship",
+    "experienceLevel": "new-graduate",
     "logoUrl": "https://picsum.photos/seed/careerhive-boxgrid-cloud-intern/88/88",
     "applicationUrl": "https://example.com/?job=boxgrid-cloud-intern"
   },
@@ -137,6 +141,7 @@
       "Interest in accessibility and responsive design."
     ],
     "jobType": "internship",
+    "experienceLevel": "new-graduate",
     "logoUrl": "https://picsum.photos/seed/careerhive-northstar-frontend-intern/88/88",
     "applicationUrl": "https://example.com/?job=northstar-frontend-intern"
   },
@@ -165,6 +170,7 @@
       "Interest in automated testing and practical debugging."
     ],
     "jobType": "internship",
+    "experienceLevel": "new-graduate",
     "logoUrl": "https://picsum.photos/seed/careerhive-fieldnote-quality-intern/88/88",
     "applicationUrl": "https://example.com/?job=fieldnote-quality-intern"
   },
@@ -175,6 +181,7 @@
     "location": "New York, NY",
     "workArrangement": "hybrid",
     "jobType": "entry-level",
+    "experienceLevel": "junior",
     "deadline": "2027-01-05",
     "postedAt": "2026-10-31",
     "pay": "$85,000–100,000 / year",
@@ -201,6 +208,7 @@
     "location": "Boston, MA",
     "workArrangement": "hybrid",
     "jobType": "entry-level",
+    "experienceLevel": "junior",
     "deadline": "2027-01-08",
     "postedAt": "2026-10-30",
     "pay": "$65,000–78,000 / year",
@@ -227,6 +235,7 @@
     "location": "Remote, United States",
     "workArrangement": "remote",
     "jobType": "entry-level",
+    "experienceLevel": "junior",
     "deadline": null,
     "postedAt": "2026-11-01",
     "pay": "$70,000–85,000 / year",
@@ -245,5 +254,24 @@
     ],
     "logoUrl": "https://picsum.photos/seed/careerhive-northstar-quality-entry/88/88",
     "applicationUrl": "https://example.com/?job=northstar-quality-entry"
+  },
+  {
+    "id": "northstar-quality-senior",
+    "title": "Senior Quality Engineer (Sample)",
+    "company": "Northstar Civic Labs",
+    "location": "Remote, United States",
+    "workArrangement": "remote",
+    "jobType": "full-time",
+    "experienceLevel": "senior",
+    "deadline": null,
+    "description": [
+      "Fictional sample listing for a full-time role leading automated testing and accessibility reviews."
+    ],
+    "requirements": [
+      "Five years of software quality engineering experience.",
+      "Experience leading browser testing with JavaScript and accessibility testing."
+    ],
+    "logoUrl": "https://picsum.photos/seed/careerhive-northstar-quality-senior/88/88",
+    "applicationUrl": "https://example.com/?job=northstar-quality-senior"
   }
 ]

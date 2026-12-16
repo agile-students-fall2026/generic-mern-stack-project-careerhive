@@ -11,6 +11,7 @@ const jobs = Array.from({ length: 6 }, (_, index) => ({
   postedAt: '2026-10-01', pay: '$30 / hour', sponsorsVisa: true, matchScore: 80,
   workAuthorization: 'Sponsorship available.', matchSummary: 'A match for the demo profile.',
   applicationUrl: `https://example.com/?job=intern-${index}`,
+  experienceLevel: ['new-graduate', 'junior', 'senior'][index % 3],
   description: [`Description for job ${index}.`], requirements: ['JavaScript experience.'],
 }))
 const originalFetch = globalThis.fetch
@@ -378,7 +379,7 @@ test('the actual mixed fixture feed filters by type and opens different entry-le
   await act(async () => { window.history.back(); await tick() })
   await waitFor(() => document.querySelectorAll('.job-card').length === 3)
   await click(buttonNamed('Clear all'))
-  assert.equal(document.querySelectorAll('.job-card').length, 9)
+  assert.equal(document.querySelectorAll('.job-card').length, 10)
 })
 
 const searchRecords = jobs.slice(0, 4).map((job, index) => ({
@@ -636,4 +637,20 @@ test('a selected location stays removable when a refreshed feed no longer includ
   assert.deepEqual(filters.locations, [])
   await click(buttonNamed('Show 1 Result'))
   assert.deepEqual(cardIds(), ['intern-3'])
+})
+
+test('experience levels filter Browse and stay visible on the listing', async () => {
+  await mount()
+  await waitFor(() => document.querySelectorAll('.job-card').length === jobs.length)
+  await click(buttonNamed('Filters'))
+  const experience = [...document.querySelectorAll('fieldset')].find(
+    fieldset => fieldset.querySelector('legend')?.textContent === 'Experience level')
+  assert.deepEqual([...experience.querySelectorAll('label')].map(label => label.textContent), ['New graduate', 'Junior', 'Senior'])
+  await click(experience.querySelectorAll('input')[2])
+  assert.equal(document.querySelectorAll('.job-card').length, 2)
+  assert.match(document.querySelector('.job-card').textContent, /Senior/)
+  await click(document.querySelector('button[aria-label="Close filters"]'))
+  await click(document.querySelector('.job-card'))
+  await waitFor(() => document.querySelector('.job-metadata'))
+  assert.match(document.querySelector('.job-metadata').textContent, /Experience levelSenior/)
 })

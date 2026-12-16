@@ -4,6 +4,20 @@ export const WORK_ARRANGEMENTS = [
   { value: 'on-site', label: 'On-site' },
 ]
 
+export const EXPERIENCE_LEVELS = [
+  { value: 'new-graduate', label: 'New graduate' },
+  { value: 'junior', label: 'Junior' },
+  { value: 'senior', label: 'Senior' },
+]
+
+export function getExperienceLevel(job) {
+  return job.experienceLevel ?? (job.jobType === 'internship' || job.jobType === 'entry-level' ? 'new-graduate' : undefined)
+}
+
+export function formatExperienceLevel(value) {
+  return EXPERIENCE_LEVELS.find(level => level.value === value)?.label
+}
+
 export function formatWorkArrangement(value) {
   return WORK_ARRANGEMENTS.find((choice) => choice.value === value)?.label
 }
