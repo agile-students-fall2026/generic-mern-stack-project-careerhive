@@ -93,6 +93,29 @@ describe('stored applications', function () {
     expect(otherOne).to.have.status(404)
   })
 
+  it('retains listing details and notes after the job leaves the catalog', async () => {
+    const job = catalog.catalog[2]
+    const created = await agent.post('/api/applications')
+      .send({ jobId: job.id, stage: 'Applied', note: 'Keep this note' })
+    expect(created).to.have.status(201)
+    const path = '/api/applications/' + created.body.id
+    catalog.catalog.splice(2, 1)
+    try {
+      const missingJob = await agent.get('/api/jobs/' + job.id)
+      expect(missingJob).to.have.status(404)
+      const reloaded = await agent.get(path)
+      expect(reloaded.body).to.deep.equal(created.body)
+      expect(reloaded.body.listing).to.deep.equal({
+        title: job.title, company: job.company,
+        applicationUrl: job.applicationUrl, deadline: job.deadline,
+      })
+      expect(reloaded.body.note).to.equal('Keep this note')
+    } finally {
+      catalog.catalog.splice(2, 0, job)
+      await agent.delete(path)
+    }
+  })
+
   it('rejects a duplicate job and an unknown job', async () => {
     const duplicate = await agent.post('/api/applications').send({ jobId: jobs[0].id })
     expect(duplicate).to.have.status(409)

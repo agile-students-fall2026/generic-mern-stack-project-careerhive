@@ -7,10 +7,18 @@ const historySchema = new mongoose.Schema({
   at: { type: String, required: true },
 }, { _id: false })
 
+const listingSnapshot = new mongoose.Schema({
+  title: String,
+  company: String,
+  applicationUrl: String,
+  deadline: String,
+}, { _id: false })
+
 const applicationSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true },
   ownerEmail: { type: String, required: true, lowercase: true, trim: true },
   jobId: { type: String, required: true },
+  listing: listingSnapshot,
   stage: { type: String, enum: STAGES, default: 'Saved' },
   note: { type: String, default: '', maxlength: 1000 },
   updatedAt: { type: String, required: true },

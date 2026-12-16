@@ -1,6 +1,6 @@
 
 import { useEffect, useRef, useState } from "react"
-import { formatJobDate } from '../jobs/formatters.js'
+import { formatJobDate, getApplicationHref } from '../jobs/formatters.js'
 import './Tracker.css'
 
 const stages = [
@@ -34,6 +34,8 @@ function ApplicationDetails({
   onNoteSave,
   onRemove,
 }) {
+  const listing = job ?? application.listing
+  const employerLink = getApplicationHref(listing?.applicationUrl)
   const [draftStage, setDraftStage] = useState(
     application.stage
   )
@@ -128,13 +130,20 @@ function ApplicationDetails({
       {actionError && !dialog ? <p role="alert">{actionError}</p> : null}
 
       <div className="application-job">
-        <h2>{job?.title || "Unknown job"}</h2>
-        <p>{job?.company || "Unknown company"}</p>
-        <a className="ui-button ui-button-secondary application-job-link"
-          href={`#/jobs/${encodeURIComponent(application.jobId)}`}
-          onClick={() => window.history.replaceState(null, '', '#/tracker?application=' + encodeURIComponent(application.id))}>
-          View job listing
-        </a>
+        <h2>{listing?.title || "Unknown job"}</h2>
+        <p>{listing?.company || "Unknown company"}</p>
+        {job ? (
+          <a className="ui-button ui-button-secondary application-job-link"
+            href={`#/jobs/${encodeURIComponent(application.jobId)}`}
+            onClick={() => window.history.replaceState(null, '', '#/tracker?application=' + encodeURIComponent(application.id))}>
+            View job listing
+          </a>
+        ) : (
+          <>
+            <p>Listing unavailable</p>
+            {employerLink && <a href={employerLink}>Original employer link</a>}
+          </>
+        )}
       </div>
       <section>
         <h3>Current Stage</h3>
@@ -146,7 +155,7 @@ function ApplicationDetails({
 
       <section>
         <h3>Deadline</h3>
-        <p>{formatJobDate(job?.deadline) ?? "None"}</p>
+        <p>{formatJobDate(listing?.deadline) ?? "None"}</p>
       </section>
 
       <section>
